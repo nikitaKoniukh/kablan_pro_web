@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { Confirm, EmptyState, Field, Sheet } from '../ui/components'
+import { AddButton, Confirm, DateField, EmptyState, Field, PageHeader, SaveButton, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
 import { invoiceStatus } from '../domain/calc'
 import { deleteInvoiceDoc, ensureClientByName, saveInvoice } from '../data/repo'
 import type { Invoice, InvoiceFilter } from '../domain/types'
+import { ChevronIcon } from '../ui/icons'
+import { Initials } from '../ui/visuals'
 
 export function InvoicesScreen() {
   const { t } = useTranslation()
@@ -14,7 +16,6 @@ export function InvoicesScreen() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<InvoiceFilter>('all')
   const [creating, setCreating] = useState(false)
-  const [deleting, setDeleting] = useState<Invoice | null>(null)
 
   const invoices = useMemo(() => store.data.invoices.filter((invoice) => {
     if (query && !invoice.clientName.toLowerCase().includes(query.toLowerCase())) return false
@@ -31,35 +32,42 @@ export function InvoicesScreen() {
   }
 
   return (
-    <div>
-      <div className="topbar">
-        <h1>{t('invoice.title')}</h1>
-        <button className="icon-btn" onClick={() => setCreating(true)}>+</button>
-      </div>
+    <div className="screen">
+      <PageHeader title={t('invoice.title')} />
       <div className="content">
-        <input className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('invoice.clientName')} />
-        <div className="segment" style={{ margin: '12px 0' }}>
+        <div className="toolbar">
+          <SearchBox value={query} onChange={setQuery} placeholder={t('Search invoices')} />
+          <AddButton label={t('invoice.add')} onClick={() => setCreating(true)} />
+        </div>
+        <div className="chips">
           {(['all', 'paid', 'unpaid', 'overdue'] as InvoiceFilter[]).map((item) => (
-            <button key={item} className={filter === item ? 'active' : ''} onClick={() => setFilter(item)}>{item === 'all' ? t('All') : t(`invoice.status.${item === 'unpaid' ? 'unpaid' : item}`)}</button>
+            <button key={item} type="button" className={filter === item ? 'active' : ''} onClick={() => setFilter(item)}>{item === 'all' ? t('All') : t(`invoice.status.${item === 'unpaid' ? 'unpaid' : item}`)}</button>
           ))}
         </div>
         {!store.data.invoices.length ? <EmptyState title={t('invoice.empty')} action={t('invoice.add')} onAction={() => setCreating(true)} /> : null}
-        {invoices.map((invoice) => {
-          const status = invoiceStatus(invoice)
-          return (
-            <button key={invoice.id} className="list-row" onClick={() => store.push(`invoice:${invoice.id}`)}>
-              <div><strong>{invoice.clientName}</strong><div className="muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div></div>
-              <div>
-                <div>{store.money(invoice.amount)}</div>
-                <span className={`pill ${status === 'paid' ? 'green' : status === 'overdue' ? 'red' : 'orange'}`}>{t(`invoice.status.${status}`)}</span>
-                <button className="danger-btn" onClick={(event) => { event.stopPropagation(); setDeleting(invoice) }}>{t('action.delete')}</button>
-              </div>
-            </button>
-          )
-        })}
+        {store.data.invoices.length > 0 && !invoices.length ? <EmptyState title={t('No matching invoices')} /> : null}
+        <div className="list">
+          {invoices.map((invoice) => {
+            const status = invoiceStatus(invoice)
+            return (
+              <button key={invoice.id} className="list-row" type="button" onClick={() => store.push(`invoice:${invoice.id}`)}>
+                <div className="client-cell">
+                  <Initials name={invoice.clientName} />
+                  <div>
+                    <strong>{invoice.clientName}</strong>
+                    <div className="muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
+                  </div>
+                </div>
+                <div>
+                  <div className="money">{store.money(invoice.amount)}</div>
+                  <span className={`pill ${status === 'paid' ? 'pill-paid' : status === 'overdue' ? 'pill-overdue' : 'pill-pending'}`}>{t(`invoice.status.${status}`)}</span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
       </div>
       {creating ? <InvoiceForm onClose={() => setCreating(false)} /> : null}
-      {deleting ? <Confirm message={t('Are you sure you want to delete this invoice?')} onCancel={() => setDeleting(null)} onConfirm={() => { void deleteInvoiceDoc(store.user!.uid, deleting.id); setDeleting(null) }} /> : null}
     </div>
   )
 }
@@ -68,26 +76,29 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation()
   const store = useStore()
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const project = store.data.projects.find((item) => item.id === invoice.projectId)
   const status = invoiceStatus(invoice)
   return (
-    <div>
+    <div className="screen">
       <div className="topbar">
-        <button className="text-btn" onClick={store.pop}>{t('action.done')}</button>
+        <button className="text-btn back-btn" type="button" onClick={store.pop}><ChevronIcon className="chevron-prev" />{t('action.done')}</button>
         <h1>{t('invoice.details')}</h1>
-        <button className="text-btn" onClick={() => setEditing(true)}>{t('action.edit')}</button>
+        <button className="text-btn" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</button>
       </div>
       <div className="content">
         <div className="card stack">
-          <div style={{ fontSize: 28 }}>{store.money(invoice.amount)}</div>
-          <div>{invoice.clientName}</div>
-          <span className={`pill ${status === 'paid' ? 'green' : status === 'overdue' ? 'red' : 'orange'}`}>{t(`invoice.status.${status}`)}</span>
+          <div className="client-cell"><Initials name={invoice.clientName} /><strong>{invoice.clientName}</strong></div>
+          <div className="money" style={{ fontSize: 28, fontWeight: 700 }}>{store.money(invoice.amount)}</div>
+          <span className={`pill ${status === 'paid' ? 'pill-paid' : status === 'overdue' ? 'pill-overdue' : 'pill-pending'}`}>{t(`invoice.status.${status}`)}</span>
           <div>{t('invoice.dueDate')}: {new Date(invoice.dueDate).toLocaleDateString(store.locale)}</div>
           <div>{project?.name ?? t('invoice.none')}</div>
-          <button className="text-btn" onClick={() => void saveInvoice(store.user!.uid, { ...invoice, isPaid: !invoice.isPaid })}>{invoice.isPaid ? t('invoice.status.unpaid') : t('invoice.status.paid')}</button>
+          <button className="ghost-btn" type="button" onClick={() => void saveInvoice(store.user!.uid, { ...invoice, isPaid: !invoice.isPaid })}>{invoice.isPaid ? t('invoice.status.unpaid') : t('invoice.status.paid')}</button>
+          <button className="danger-btn" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</button>
         </div>
       </div>
       {editing ? <InvoiceForm invoice={invoice} onClose={() => setEditing(false)} /> : null}
+      {deleting ? <Confirm message={t('Are you sure you want to delete this invoice?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteInvoiceDoc(store.user!.uid, invoice.id); store.pop() }} /> : null}
     </div>
   )
 }
@@ -103,27 +114,31 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
   const [projectId, setProjectId] = useState(invoice?.projectId ?? lockedProjectId ?? '')
   const valid = clientName.trim() && Number(amount.replace(',', '.')) > 0
   return (
-    <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} onClose={onClose} actions={<button className="text-btn" disabled={!valid} onClick={() => void save()}>{t('action.save')}</button>}>
+    <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="stack">
         {!invoice && store.data.clients.length ? (
           <div className="segment">
-            <button className={!useExisting ? 'active' : ''} onClick={() => setUseExisting(false)}>{t('Enter Name')}</button>
-            <button className={useExisting ? 'active' : ''} onClick={() => setUseExisting(true)}>{t('Select Existing')}</button>
+            <button type="button" className={!useExisting ? 'active' : ''} onClick={() => setUseExisting(false)}>{t('Enter Name')}</button>
+            <button type="button" className={useExisting ? 'active' : ''} onClick={() => setUseExisting(true)}>{t('Select Existing')}</button>
           </div>
         ) : null}
         {useExisting && !invoice ? (
-          <select value={clientName} onChange={(e) => setClientName(e.target.value)}>
-            <option value="">Select a client</option>
-            {store.data.clients.map((client) => <option key={client.id}>{client.name}</option>)}
-          </select>
+          <Field label={t('Select a client')}>
+            <select value={clientName} onChange={(e) => setClientName(e.target.value)}>
+              <option value="">{t('Select a client')}</option>
+              {store.data.clients.map((client) => <option key={client.id} value={client.name}>{client.name}</option>)}
+            </select>
+          </Field>
         ) : <Field label={t('invoice.clientName')}><input className="field" value={clientName} onChange={(e) => setClientName(e.target.value)} /></Field>}
-        <input className="field" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={t('invoice.amount')} />
-        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        <label><input type="checkbox" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} /> {t('Paid')}</label>
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          <option value="">{t('invoice.none')}</option>
-          {store.data.projects.filter((item) => item.isActive || item.id === projectId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+        <Field label={t('invoice.amount')}><input className="field" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label={t('invoice.dueDate')}><DateField value={dueDate} onChange={setDueDate} /></Field>
+        <label className="check"><input type="checkbox" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} /> {t('Paid')}</label>
+        <Field label={t('invoice.projectOptional')}>
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">{t('invoice.none')}</option>
+            {store.data.projects.filter((item) => item.isActive || item.id === projectId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </Field>
       </div>
     </Sheet>
   )

@@ -180,10 +180,12 @@ function LegalPage({ title, children }: { title: string; children: React.ReactNo
   const { t } = useTranslation()
   return (
     <article className="legal">
-      <p><Link to="/">{t('action.done')}</Link></p>
-      <h1>{title}</h1>
-      <p className="muted">{t('web.legalUpdated')}</p>
-      {children}
+      <div className="card stack">
+        <p><Link to="/">{t('action.done')}</Link></p>
+        <h1>{title}</h1>
+        <p className="muted">{t('web.legalUpdated')}</p>
+        {children}
+      </div>
     </article>
   )
 }
