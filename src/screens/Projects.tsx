@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { Confirm, EmptyState, Field, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
-import { balance, budgetBarColor, budgetUtilization, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
+import { balance, budgetBarColor, budgetUtilization, categoryTotals, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
 import { canCreateProject } from '../domain/freeTier'
 import { generateProjectExportText } from '../domain/projectExport'
 import { deleteProjectCascade, ensureClientByName, saveProject } from '../data/repo'
+import { ExpenseForm } from './Expenses'
+import { InvoiceForm } from './Invoices'
 import type { Project } from '../domain/types'
 import { CATEGORY_COLORS, categoryLabelKey } from '../domain/enums'
 
@@ -96,8 +98,12 @@ function ProjectDetail({ project }: { project: Project }) {
   const store = useStore()
   const [editing, setEditing] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [addingExpense, setAddingExpense] = useState(false)
+  const [addingInvoice, setAddingInvoice] = useState(false)
   const expenses = store.data.expenses.filter((item) => item.projectId === project.id).sort((a, b) => b.date - a.date)
   const invoices = store.data.invoices.filter((item) => item.projectId === project.id).sort((a, b) => b.createdDate - a.createdDate)
+  const categories = categoryTotals(expenses)
+  const categoryTotal = categories.reduce((sum, item) => sum + item.amount, 0)
   const spent = totalExpenses(project.id, store.data.expenses)
   const income = totalIncome(project.id, store.data.invoices)
   const util = budgetUtilization(project, store.data.expenses)
@@ -135,11 +141,30 @@ function ProjectDetail({ project }: { project: Project }) {
               <div>{t('{{a1}}% of budget', { a1: util.toFixed(1) })}</div>
             </div>
           ) : null}
+          {categories.length ? (
+            <div className="card">
+              <strong>{t('analytics.expensesByCategory')}</strong>
+              {categories.map((item) => (
+                <div key={item.category} className="stack" style={{ marginTop: 8 }}>
+                  <div className="row">
+                    <span>{t(categoryLabelKey(item.category))}</span>
+                    <span>{store.money(item.amount)} ({Math.round((item.amount / categoryTotal) * 100)}%)</span>
+                  </div>
+                  <div className="bar"><span style={{ width: `${categoryTotal ? (item.amount / categoryTotal) * 100 : 0}%`, background: item.color }} /></div>
+                </div>
+              ))}
+            </div>
+          ) : null}
           <button className="text-btn" onClick={() => setExporting(true)}>{t('Export Project')}</button>
         </div>
         <div>
           <div className="card">
-            <div className="row"><strong>{t('expense.title')}</strong><span className="red">{store.money(spent)}</span></div>
+            <div className="row">
+              <strong>{t('expense.title')}</strong>
+              <span className="red">{store.money(spent)}</span>
+              <button className="icon-btn" onClick={() => setAddingExpense(true)}>+</button>
+            </div>
+            {!expenses.length ? <button className="text-btn" onClick={() => setAddingExpense(true)}>{t('Add First Expense')}</button> : null}
             {expenses.map((expense) => (
               <button key={expense.id} className="list-row" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
                 <span style={{ color: CATEGORY_COLORS[expense.category] }}>{t(categoryLabelKey(expense.category))}</span>
@@ -149,7 +174,12 @@ function ProjectDetail({ project }: { project: Project }) {
             ))}
           </div>
           <div className="card">
-            <div className="row"><strong>{t('invoice.title')}</strong><span className="green">{store.money(income)}</span></div>
+            <div className="row">
+              <strong>{t('invoice.title')}</strong>
+              <span className="green">{store.money(income)}</span>
+              <button className="icon-btn" onClick={() => setAddingInvoice(true)}>+</button>
+            </div>
+            {!invoices.length ? <button className="text-btn" onClick={() => setAddingInvoice(true)}>{t('Add First Invoice')}</button> : null}
             <div className="muted">{t('{{a1}}/{{a2}} paid', { a1: paidCount, a2: invoices.length })}</div>
             {invoices.map((invoice) => (
               <button key={invoice.id} className="list-row" onClick={() => store.openRoute('invoices', `invoice:${invoice.id}`)}>
@@ -161,6 +191,8 @@ function ProjectDetail({ project }: { project: Project }) {
         </div>
       </div>
       {editing ? <ProjectForm project={project} onClose={() => setEditing(false)} /> : null}
+      {addingExpense ? <ExpenseForm projectId={project.id} onClose={() => setAddingExpense(false)} /> : null}
+      {addingInvoice ? <InvoiceForm projectId={project.id} onClose={() => setAddingInvoice(false)} /> : null}
       {exporting ? <ExportSheet project={project} onClose={() => setExporting(false)} /> : null}
     </div>
   )

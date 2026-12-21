@@ -92,7 +92,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
   )
 }
 
-function InvoiceForm({ invoice, onClose }: { invoice?: Invoice; onClose: () => void }) {
+export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { invoice?: Invoice; projectId?: string; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
   const [amount, setAmount] = useState(invoice ? String(invoice.amount) : '')
@@ -100,7 +100,7 @@ function InvoiceForm({ invoice, onClose }: { invoice?: Invoice; onClose: () => v
   const [useExisting, setUseExisting] = useState(false)
   const [dueDate, setDueDate] = useState(toDateInput(invoice?.dueDate ?? addDays(Date.now(), 30)))
   const [isPaid, setIsPaid] = useState(invoice?.isPaid ?? false)
-  const [projectId, setProjectId] = useState(invoice?.projectId ?? '')
+  const [projectId, setProjectId] = useState(invoice?.projectId ?? lockedProjectId ?? '')
   const valid = clientName.trim() && Number(amount.replace(',', '.')) > 0
   return (
     <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} onClose={onClose} actions={<button className="text-btn" disabled={!valid} onClick={() => void save()}>{t('action.save')}</button>}>

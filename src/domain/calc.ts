@@ -1,4 +1,5 @@
-import type { Expense, Invoice, LaborDetails, Project } from './types'
+import { CATEGORY_COLORS, EXPENSE_CATEGORIES } from './enums'
+import type { Expense, ExpenseCategory, Invoice, LaborDetails, Project } from './types'
 
 export function projectExpenses(projectId: string, expenses: Expense[]): Expense[] {
   return expenses.filter((expense) => expense.projectId === projectId)
@@ -118,4 +119,15 @@ export function parseCurrencyInput(raw: string): number | null {
 export function sanitizeForeignKey(id: string | null | undefined, existing: Set<string>): string | null {
   if (!id) return null
   return existing.has(id) ? id : null
+}
+
+export function categoryTotals(expenses: Expense[]): Array<{ category: ExpenseCategory; amount: number; color: string }> {
+  return EXPENSE_CATEGORIES
+    .map((category) => ({
+      category,
+      amount: expenses.filter((expense) => expense.category === category).reduce((sum, expense) => sum + expense.amount, 0),
+      color: CATEGORY_COLORS[category],
+    }))
+    .filter((item) => item.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
 }
