@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { Confirm, EmptyState, Field, Sheet } from '../ui/components'
+import { Confirm, EmptyState, Field, MultiDatePicker, Sheet } from '../ui/components'
 import { CATEGORY_COLORS, EXPENSE_CATEGORIES, categoryLabelKey, endOfDay, fromDateInput, newId, startOfDay, toDateInput, usesQuantity } from '../domain/enums'
 import { effectiveRate, supportsDaily, supportsHourly } from '../domain/calc'
 import { deleteExpenseDoc, saveExpense, uploadReceipt } from '../data/repo'
@@ -182,7 +182,7 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
               const rate = effectiveRate(worker, laborType)
               if (rate && Number(e.target.value) > 0) setAmount(String(rate * Number(e.target.value)))
             }} /> : null}
-            {multiDay ? <input className="field" placeholder="YYYY-MM-DD, YYYY-MM-DD" value={days.join(', ')} onChange={(e) => setDays(e.target.value.split(',').map((item) => item.trim()).filter(Boolean))} /> : null}
+            {multiDay ? <MultiDatePicker selected={days} onChange={setDays} locale={store.locale} /> : null}
             <textarea placeholder={t('expense.notesOptional')} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </>
         ) : (

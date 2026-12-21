@@ -23,6 +23,8 @@ export const webStrings = {
     'web.deleteProjectConfirm': 'Delete this project and its expenses and invoices?',
     'web.authUnauthorizedDomain': 'This site is not authorized for Google sign-in yet.',
     'web.authFailed': 'Google sign-in failed. Try again.',
+    'web.daysSelected': '{{a1}} days selected',
+    'web.daySelected': '1 day selected',
   },
   he: {
     'web.loading': 'טוען…',
@@ -48,6 +50,8 @@ export const webStrings = {
     'web.deleteProjectConfirm': 'למחוק את הפרויקט ואת ההוצאות והחשבוניות שלו?',
     'web.authUnauthorizedDomain': 'האתר הזה עדיין לא מורשה להתחברות עם Google.',
     'web.authFailed': 'ההתחברות עם Google נכשלה. נסו שוב.',
+    'web.daysSelected': '{{a1}} ימים נבחרו',
+    'web.daySelected': 'יום אחד נבחר',
   },
   ru: {
     'web.loading': 'Загрузка…',
@@ -73,5 +77,7 @@ export const webStrings = {
     'web.deleteProjectConfirm': 'Удалить этот проект вместе с его расходами и счетами?',
     'web.authUnauthorizedDomain': 'Этот сайт ещё не разрешён для входа через Google.',
     'web.authFailed': 'Не удалось войти через Google. Попробуйте ещё раз.',
+    'web.daysSelected': 'Выбрано дней: {{a1}}',
+    'web.daySelected': 'Выбран 1 день',
   },
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, budgetUtilization, isOverdue, profitMargin, remainingBudgetDisplay, totalExpenses, totalIncome } from './calc'
+import { balance, budgetUtilization, categoryTotals, isOverdue, profitMargin, remainingBudgetDisplay, totalExpenses, totalIncome } from './calc'
 import { canCreateProject, canCreateWorker } from './freeTier'
 import type { Expense, Invoice, Project } from './types'
 
@@ -50,6 +50,13 @@ describe('project calculations', () => {
   it('marks unpaid invoices overdue after the due date', () => {
     expect(isOverdue(invoices[1], 2)).toBe(true)
     expect(isOverdue(invoices[0], 2)).toBe(false)
+  })
+
+  it('groups project expenses by category and drops empty categories', () => {
+    expect(categoryTotals(expenses)).toEqual([
+      { category: 'MATERIALS', amount: 250, color: '#007AFF' },
+    ])
+    expect(categoryTotals([])).toEqual([])
   })
 })
 

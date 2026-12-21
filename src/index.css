@@ -102,6 +102,12 @@ a { color: var(--blue); }
   background: #fff4e5; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; text-align: start; width: 100%; border: 0;
 }
 .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.calendar button {
+  border: 0; border-radius: 8px; padding: 8px 0; background: #e5e5ea; color: inherit;
+}
+.calendar button.selected { background: var(--blue); color: white; font-weight: 600; }
+.calendar .dow { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 0; }
 [dir="rtl"] .chevron { transform: scaleX(-1); }
 @media (min-width: 900px) {
   .tabbar { display: none; }
