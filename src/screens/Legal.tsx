@@ -30,8 +30,8 @@ type LegalCopy = {
   supportIntro: string
   signIn: string
   signInBody: string
-  freeLimits: string
-  freeLimitsBody: string
+  access: string
+  accessBody: string
   receipts: string
   receiptsBody: string
   deleteAccount: string
@@ -63,7 +63,7 @@ const COPY: Record<LanguageCode, LegalCopy> = {
     contactBody: 'Questions: use the Support page.',
     termsIntro: 'By using KablanPro Web you agree to these terms.',
     theService: 'The service',
-    theServiceBody: 'The web app lets a signed-in contractor track projects, expenses, invoices, clients, and workers. The first web release is free and limited to 1 project and 2 workers. There is no paid web subscription.',
+    theServiceBody: 'The web app lets a signed-in contractor track projects, expenses, invoices, clients, and workers. Every signed-in user has full access. There is no paid web subscription.',
     responsibilities: 'Your responsibilities',
     responsibilitiesBody: 'You are responsible for the accuracy of the records you enter and for keeping your Google account secure. Do not upload unlawful content.',
     availability: 'Availability',
@@ -73,8 +73,8 @@ const COPY: Record<LanguageCode, LegalCopy> = {
     supportIntro: 'KablanPro Web help',
     signIn: 'Sign-in',
     signInBody: 'Use the same Google account as the Android app to see shared cloud records. The web app cannot open iOS iCloud data.',
-    freeLimits: 'Free limits',
-    freeLimitsBody: 'The web app includes 1 project and 2 workers. Expenses, invoices, and clients are not limited. Store purchases do not change web limits.',
+    access: 'Access',
+    accessBody: 'Every signed-in user can create unlimited projects, workers, expenses, invoices, and clients, and can use OCR, export, and analytics.',
     receipts: 'Receipts',
     receiptsBody: 'Scan Invoice reads a photo or PDF in the browser. Hebrew OCR can be weaker than a phone scanner; always review the extracted amount before saving.',
     deleteAccount: 'Delete account',
@@ -104,7 +104,7 @@ const COPY: Record<LanguageCode, LegalCopy> = {
     contactBody: 'לשאלות: השתמשו בדף התמיכה.',
     termsIntro: 'השימוש ב-KablanPro Web מהווה הסכמה לתנאים אלה.',
     theService: 'השירות',
-    theServiceBody: 'אפליקציית הרשת מאפשרת לקבלן מחובר לעקוב אחרי פרויקטים, הוצאות, חשבוניות, לקוחות ועובדים. גרסת הרשת הראשונה חינמית ומוגבלת לפרויקט אחד ושני עובדים. אין מנוי רשת בתשלום.',
+    theServiceBody: 'אפליקציית הרשת מאפשרת לקבלן מחובר לעקוב אחרי פרויקטים, הוצאות, חשבוניות, לקוחות ועובדים. לכל משתמש מחובר יש גישה מלאה. אין מנוי רשת בתשלום.',
     responsibilities: 'האחריות שלכם',
     responsibilitiesBody: 'אתם אחראים לדיוק הרשומות שאתם מזינים ולשמירה על חשבון Google שלכם. אין להעלות תוכן לא חוקי.',
     availability: 'זמינות',
@@ -114,8 +114,8 @@ const COPY: Record<LanguageCode, LegalCopy> = {
     supportIntro: 'עזרה ל-KablanPro Web',
     signIn: 'התחברות',
     signInBody: 'השתמשו באותו חשבון Google כמו באפליקציית Android כדי לראות רשומות ענן משותפות. אפליקציית הרשת לא יכולה לפתוח נתוני iCloud של iOS.',
-    freeLimits: 'מגבלות החינם',
-    freeLimitsBody: 'אפליקציית הרשת כוללת פרויקט אחד ושני עובדים. הוצאות, חשבוניות ולקוחות אינם מוגבלים. רכישות בחנות לא משנות את מגבלות הרשת.',
+    access: 'גישה',
+    accessBody: 'כל משתמש מחובר יכול ליצור פרויקטים, עובדים, הוצאות, חשבוניות ולקוחות ללא הגבלה, ולהשתמש בזיהוי קבלות, בייצוא ובאנליטיקה.',
     receipts: 'קבלות',
     receiptsBody: 'סריקת חשבונית קוראת תמונה או PDF בדפדפן. זיהוי עברית עשוי להיות חלש יותר מסורק בטלפון; תמיד בדקו את הסכום שחולץ לפני השמירה.',
     deleteAccount: 'מחיקת חשבון',
@@ -145,7 +145,7 @@ const COPY: Record<LanguageCode, LegalCopy> = {
     contactBody: 'Вопросы: используйте страницу поддержки.',
     termsIntro: 'Используя KablanPro Web, вы соглашаетесь с этими условиями.',
     theService: 'Сервис',
-    theServiceBody: 'Веб-приложение позволяет вошедшему подрядчику вести проекты, расходы, счета, клиентов и работников. Первый веб-выпуск бесплатный и ограничен 1 проектом и 2 работниками. Платной веб-подписки нет.',
+    theServiceBody: 'Веб-приложение позволяет вошедшему подрядчику вести проекты, расходы, счета, клиентов и работников. У каждого вошедшего пользователя полный доступ. Платной веб-подписки нет.',
     responsibilities: 'Ваши обязанности',
     responsibilitiesBody: 'Вы отвечаете за точность введённых записей и за безопасность своей учётной записи Google. Не загружайте незаконный контент.',
     availability: 'Доступность',
@@ -155,8 +155,8 @@ const COPY: Record<LanguageCode, LegalCopy> = {
     supportIntro: 'Справка по KablanPro Web',
     signIn: 'Вход',
     signInBody: 'Используйте ту же учётную запись Google, что и в приложении Android, чтобы видеть общие облачные записи. Веб-приложение не может открыть данные iCloud с iOS.',
-    freeLimits: 'Бесплатные лимиты',
-    freeLimitsBody: 'Веб-приложение включает 1 проект и 2 работников. Расходы, счета и клиенты не ограничены. Покупки в магазине не меняют веб-лимиты.',
+    access: 'Доступ',
+    accessBody: 'Каждый вошедший пользователь может создавать неограниченное число проектов, работников, расходов, счетов и клиентов и пользоваться распознаванием чеков, экспортом и аналитикой.',
     receipts: 'Чеки',
     receiptsBody: 'Сканирование счёта читает фото или PDF в браузере. Распознавание иврита может быть слабее, чем у сканера телефона; всегда проверяйте извлечённую сумму перед сохранением.',
     deleteAccount: 'Удаление аккаунта',
@@ -233,8 +233,8 @@ export function SupportPage() {
       <p>{copy.supportIntro}</p>
       <h2>{copy.signIn}</h2>
       <p>{copy.signInBody}</p>
-      <h2>{copy.freeLimits}</h2>
-      <p>{copy.freeLimitsBody}</p>
+      <h2>{copy.access}</h2>
+      <p>{copy.accessBody}</p>
       <h2>{copy.receipts}</h2>
       <p>{copy.receiptsBody}</p>
       <h2>{copy.deleteAccount}</h2>

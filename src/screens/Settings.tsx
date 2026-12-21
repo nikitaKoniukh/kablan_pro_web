@@ -17,11 +17,6 @@ export function SettingsScreen() {
     <div className="screen">
       <PageHeader title={t('settings.title')} />
       <div className="content stack">
-        <div className="card">
-          <div className="muted">{t('subscription.currentPlan')}</div>
-          <strong>{t('subscription.freePlan')}</strong>
-          <p className="muted">{t('web.freePlanNote')}</p>
-        </div>
         <div className="card stack">
           <strong>{t('web.reminders')}</strong>
           {!reminders.length ? <p className="muted">{t('web.noReminders')}</p> : reminders.map((reminder) => (

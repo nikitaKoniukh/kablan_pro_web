@@ -4,7 +4,6 @@ import { useStore } from '../state/store'
 import { AddButton, Confirm, DateField, EmptyState, Field, PageHeader, SaveButton, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
 import { balance, budgetUtilization, categoryTotals, invoiceStatus, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
-import { canCreateProject } from '../domain/freeTier'
 import { generateProjectExportText } from '../domain/projectExport'
 import { deleteProjectCascade, ensureClientByName, saveProject } from '../data/repo'
 import { ExpenseForm } from './Expenses'
@@ -20,7 +19,6 @@ export function ProjectsScreen() {
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const [limit, setLimit] = useState(false)
 
   const projects = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -45,7 +43,7 @@ export function ProjectsScreen() {
     if (project) return <ProjectDetail project={project} />
   }
 
-  const openCreate = () => canCreateProject(store.data.projects.length) ? setCreating(true) : setLimit(true)
+  const openCreate = () => setCreating(true)
 
   return (
     <div className="screen">
@@ -150,12 +148,6 @@ export function ProjectsScreen() {
         )}
       </div>
       {creating ? <ProjectForm onClose={() => setCreating(false)} /> : null}
-      {limit ? (
-        <Sheet title={t('subscription.upgradeTitle')} onClose={() => setLimit(false)}>
-          <p>{t('subscription.projectLimitReached')}</p>
-          <p className="muted">{t('web.freePlanNote')}</p>
-        </Sheet>
-      ) : null}
     </div>
   )
 }
