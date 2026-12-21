@@ -1,5 +1,5 @@
-import { Plus, ScanLine, Wallet } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { MoreHorizontal, Plus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
@@ -7,23 +7,79 @@ import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
 import { balance, budgetUtilization, categoryTotals, invoiceStatus, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
 import { buildAnalytics } from '../domain/analytics'
 import { generateProjectExportText } from '../domain/projectExport'
-import { deleteProjectCascade, ensureClientByName, saveProject } from '../data/repo'
+import { deleteProjectCascade, ensureClientByName, saveInvoice, saveProject } from '../data/repo'
 import { ExpenseForm, ScanFlow } from './Expenses'
 import { InvoiceForm } from './Invoices'
-import type { Project } from '../domain/types'
+import type { Invoice, Project } from '../domain/types'
 import { categoryLabelKey } from '../domain/enums'
-import { IncomeExpenseChart, Sparkline } from '../ui/charts'
+import { IncomeExpenseChart } from '../ui/charts'
 import { Badge, Button, Card, Input, Money, ProgressBar, Select, Textarea } from '../ui/primitives'
 import { Initials, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
+import { PeriodPicker, SegmentedControl, TrendPill } from '../ui/controls'
+import { useFeedback } from '../ui/feedback'
+
+type DashPeriod = '1M' | '3M' | '6M' | '1Y' | 'ALL'
+type DashSeg = 'overview' | 'projects'
+
+const PERIODS: { id: DashPeriod; label: string }[] = [
+  { id: '1M', label: '1M' },
+  { id: '3M', label: '3M' },
+  { id: '6M', label: '6M' },
+  { id: '1Y', label: '1Y' },
+  { id: 'ALL', label: 'ALL' },
+]
+
+function monthBounds(offset: number) {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth() + offset, 1).getTime()
+  const end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 1).getTime()
+  return { start, end }
+}
+
+function pctDelta(current: number, previous: number): string {
+  if (!previous) return current ? '+100%' : '0%'
+  const value = ((current - previous) / previous) * 100
+  const rounded = Math.round(value)
+  return `${rounded > 0 ? '+' : ''}${rounded}%`
+}
+
+function chartSeries(period: DashPeriod, store: ReturnType<typeof useStore>) {
+  if (period === '1M') return buildAnalytics('30D', store.data.projects, store.data.expenses, store.data.invoices)
+  if (period === '3M') return buildAnalytics('90D', store.data.projects, store.data.expenses, store.data.invoices)
+  if (period === '1Y') return buildAnalytics('1Y', store.data.projects, store.data.expenses, store.data.invoices)
+  if (period === 'ALL') return buildAnalytics('All', store.data.projects, store.data.expenses, store.data.invoices)
+  const year = buildAnalytics('1Y', store.data.projects, store.data.expenses, store.data.invoices)
+  return { ...year, monthlyTrend: year.monthlyTrend.slice(-6) }
+}
 
 export function ProjectsScreen() {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
   const [addingExpense, setAddingExpense] = useState(false)
   const [scanning, setScanning] = useState(false)
+  const [period, setPeriod] = useState<DashPeriod>('1Y')
+  const [segment, setSegment] = useState<DashSeg>('overview')
+  const [selected, setSelected] = useState<Project | null>(null)
+  const [reviewInvoice, setReviewInvoice] = useState<Invoice | null>(null)
+
+  useEffect(() => {
+    if (feedback.createKind === 'project') {
+      setCreating(true)
+      feedback.consumeCreate()
+    }
+    if (feedback.createKind === 'expense') {
+      setAddingExpense(true)
+      feedback.consumeCreate()
+    }
+    if (feedback.createKind === 'scan') {
+      setScanning(true)
+      feedback.consumeCreate()
+    }
+  }, [feedback.createKind])
 
   const projects = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -32,18 +88,29 @@ export function ProjectsScreen() {
       .sort((a, b) => b.createdDate - a.createdDate)
   }, [store.data.projects, query])
 
-  const stats = useMemo(() => buildAnalytics('1Y', store.data.projects, store.data.expenses, store.data.invoices), [store.data])
+  const stats = useMemo(() => chartSeries(period, store), [period, store])
   const kpis = useMemo(() => {
-    const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime()
+    const thisMonth = monthBounds(0)
+    const lastMonth = monthBounds(-1)
     const totalBalance = store.data.projects.reduce((sum, project) => sum + balance(project.id, store.data.expenses, store.data.invoices), 0)
       + store.data.invoices.filter((invoice) => invoice.isPaid && !invoice.projectId).reduce((sum, invoice) => sum + invoice.amount, 0)
       - store.data.expenses.filter((expense) => !expense.projectId).reduce((sum, expense) => sum + expense.amount, 0)
-    const monthExpenses = store.data.expenses.filter((expense) => expense.date >= monthStart && expense.date < monthEnd).reduce((sum, expense) => sum + expense.amount, 0)
-    const overdue = store.data.invoices.filter((invoice) => invoiceStatus(invoice) === 'overdue').reduce((sum, invoice) => sum + invoice.amount, 0)
-    const active = store.data.projects.filter((project) => project.isActive).length
-    return { totalBalance, monthExpenses, overdue, active }
+    const incomeNow = store.data.invoices.filter((invoice) => invoice.isPaid && invoice.createdDate >= thisMonth.start && invoice.createdDate < thisMonth.end).reduce((sum, invoice) => sum + invoice.amount, 0)
+    const incomePrev = store.data.invoices.filter((invoice) => invoice.isPaid && invoice.createdDate >= lastMonth.start && invoice.createdDate < lastMonth.end).reduce((sum, invoice) => sum + invoice.amount, 0)
+    const expNow = store.data.expenses.filter((expense) => expense.date >= thisMonth.start && expense.date < thisMonth.end).reduce((sum, expense) => sum + expense.amount, 0)
+    const expPrev = store.data.expenses.filter((expense) => expense.date >= lastMonth.start && expense.date < lastMonth.end).reduce((sum, expense) => sum + expense.amount, 0)
+    return { totalBalance, incomeNow, incomePrev, expNow, expPrev }
+  }, [store.data])
+
+  const attention = useMemo(() => {
+    const invoices = store.data.invoices
+      .filter((invoice) => {
+        const status = invoiceStatus(invoice)
+        return status === 'overdue' || status === 'pending'
+      })
+      .sort((a, b) => a.dueDate - b.dueDate)
+    const recent = [...store.data.expenses].sort((a, b) => b.date - a.date).slice(0, 2)
+    return { invoices, recent }
   }, [store.data])
 
   if (route?.startsWith('project:')) {
@@ -53,10 +120,6 @@ export function ProjectsScreen() {
 
   const openCreate = () => setCreating(true)
   const trend = stats.monthlyTrend
-  const sparkBalance = trend.map((point) => point.income - point.expenses)
-  const sparkExpenses = trend.map((point) => point.expenses)
-  const sparkIncome = trend.map((point) => point.income)
-  const sparkActive = trend.map((point) => Math.max(point.income, point.expenses, 1))
   const displayName = store.user?.displayName?.split(' ')[0] || store.user?.email || ''
 
   return (
@@ -65,43 +128,99 @@ export function ProjectsScreen() {
         <PageHeader kicker={displayName ? `${t('dashboard.title')} · ${displayName}` : t('dashboard.title')} title={t('dashboard.title')} />
       ) : null}
       <Content>
-        {!store.wide ? (
-          <div className="mb-4 overflow-hidden rounded-3xl bg-brand p-5 text-white shadow-lg">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-sm text-white/80">{t('dashboard.totalBalance')}</div>
-                <Money className="mt-1 block text-3xl font-bold">{store.money(kpis.totalBalance)}</Money>
-              </div>
-              <Sparkline data={sparkBalance} color="#ffffff" />
-            </div>
+        <div className="hero-balance mb-4 overflow-hidden rounded-[28px] p-5 text-white shadow-[0_18px_40px_rgba(37,99,235,0.22)] max-md:p-4">
+          <div className="text-sm text-white/80">{t('dashboard.totalBalance')}</div>
+          <Money className="mt-1 block text-[32px] font-bold tracking-tight md:text-[34px]">{store.money(kpis.totalBalance)}</Money>
+          <div className="mt-4 flex gap-2">
+            <TrendPill label={t('dashboard.income')} value={store.money(kpis.incomeNow)} delta={pctDelta(kpis.incomeNow, kpis.incomePrev)} positive={kpis.incomeNow >= kpis.incomePrev} />
+            <TrendPill label={t('dashboard.expenses')} value={store.money(kpis.expNow)} delta={pctDelta(kpis.expNow, kpis.expPrev)} positive={kpis.expNow <= kpis.expPrev} />
           </div>
-        ) : (
-          <div className="mb-4 grid grid-cols-4 gap-3">
-            <KpiCard label={t('dashboard.totalBalance')} value={store.money(kpis.totalBalance)} spark={sparkBalance} color="#2563EB" />
-            <KpiCard label={t('web.monthExpenses')} value={store.money(kpis.monthExpenses)} spark={sparkExpenses} color="#2563EB" />
-            <KpiCard label={t('invoice.status.overdue')} value={store.money(kpis.overdue)} spark={sparkIncome} color="#10B981" />
-            <KpiCard label={t('labor.activeProjects')} value={String(kpis.active)} spark={sparkActive} color="#2563EB" />
-          </div>
-        )}
+        </div>
 
-        {!store.wide ? (
-          <div className="mb-5">
-            <div className="mb-2 text-sm font-semibold">{t('expense.title')}</div>
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-3 text-sm font-semibold" onClick={() => setAddingExpense(true)}>
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft text-brand"><Wallet className="h-4 w-4" /></span>
-                {t('expense.add')}
-              </button>
-              <button type="button" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-3 text-sm font-semibold" onClick={() => setScanning(true)}>
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-income-soft text-income"><ScanLine className="h-4 w-4" /></span>
-                {t('scan.title')}
-              </button>
-            </div>
-          </div>
+        <SegmentedControl
+          className="mb-4"
+          value={segment}
+          onChange={setSegment}
+          options={[{ id: 'overview', label: t('web.overview') }, { id: 'projects', label: t('web.projectsSeg') }]}
+        />
+
+        {segment === 'overview' ? (
+          <>
+            <Card className="mb-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <strong>{t('web.toReview')}</strong>
+                <span className="text-xs text-muted">{t('web.needsAttention')}</span>
+              </div>
+              {!attention.invoices.length && !attention.recent.length ? <p className="text-sm text-muted">{t('web.noAttention')}</p> : null}
+              {attention.invoices.slice(0, 3).map((invoice) => {
+                const status = invoiceStatus(invoice)
+                return (
+                  <div key={invoice.id} className="flex items-center gap-3 border-b border-line-soft py-3 last:border-0">
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-start active:scale-[0.98]" onClick={() => setReviewInvoice(invoice)}>
+                      <Initials name={invoice.clientName} />
+                      <span className="min-w-0">
+                        <strong className="block truncate">{invoice.clientName}</strong>
+                        <span className="text-xs text-muted">{t(`invoice.status.${status}`)}</span>
+                      </span>
+                    </button>
+                    <Money>{store.money(invoice.amount)}</Money>
+                    <Button size="sm" type="button" onClick={() => {
+                      void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => feedback.showSuccess(t('web.invoicePaid')))
+                    }}>{t('web.markPaid')}</Button>
+                  </div>
+                )
+              })}
+              {attention.recent.map((expense) => (
+                <button key={expense.id} type="button" className="flex w-full items-center gap-3 py-2 text-start active:scale-[0.98]" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
+                  <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
+                  <span className="min-w-0 flex-1 truncate text-sm">{expense.descriptionText}</span>
+                  <Money className="text-sm">{store.money(expense.amount)}</Money>
+                </button>
+              ))}
+            </Card>
+
+            {store.wide ? (
+              <Card className="mb-5 min-w-0 overflow-hidden">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <strong>{t('analytics.incomeVsExpenses')}</strong>
+                  <div className="flex items-center gap-3 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand" />{t('dashboard.income')}</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-income" />{t('dashboard.expenses')}</span>
+                  </div>
+                </div>
+                {trend.length ? (
+                  <IncomeExpenseChart data={trend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} />
+                ) : (
+                  <p className="text-sm text-muted">{t('analytics.noTrendData')}</p>
+                )}
+                <PeriodPicker value={period} onChange={setPeriod} options={PERIODS} />
+              </Card>
+            ) : null}
+          </>
         ) : null}
 
-        {store.wide ? (
-          <Card className="mb-5 min-w-0 overflow-hidden">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <strong>{t('project.title')}</strong>
+          <div className="flex items-center gap-2">
+            {store.wide ? <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name or client')} /> : null}
+            {store.wide ? <AddButton label={t('project.add')} onClick={openCreate} /> : null}
+          </div>
+        </div>
+        {!store.wide ? <div className="mb-3"><SearchBox value={query} onChange={setQuery} placeholder={t('Search by name or client')} /></div> : null}
+
+        {!store.data.projects.length ? (
+          <EmptyState title={t('project.empty')} action={t('project.add')} onAction={openCreate} />
+        ) : !projects.length ? (
+          <EmptyState title={t('project.empty')} />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {projects.map((project) => (
+              <ProjectCard key={project.id} project={project} onOpen={() => setSelected(project)} />
+            ))}
+          </div>
+        )}
+        {!store.wide && segment === 'overview' ? (
+          <Card className="mt-5 min-w-0 overflow-hidden">
             <div className="mb-3 flex items-center justify-between gap-3">
               <strong>{t('analytics.incomeVsExpenses')}</strong>
               <div className="flex items-center gap-3 text-xs text-muted">
@@ -114,46 +233,16 @@ export function ProjectsScreen() {
             ) : (
               <p className="text-sm text-muted">{t('analytics.noTrendData')}</p>
             )}
+            <PeriodPicker value={period} onChange={setPeriod} options={PERIODS} />
           </Card>
         ) : null}
-
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <strong>{store.wide ? t('labor.activeProjects') : t('project.title')}</strong>
-          <div className="flex items-center gap-2">
-            {store.wide ? <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name or client')} /> : null}
-            <AddButton label={t('project.add')} onClick={openCreate} />
-          </div>
-        </div>
-        {!store.wide ? <div className="mb-3"><SearchBox value={query} onChange={setQuery} placeholder={t('Search by name or client')} /></div> : null}
-
-        {!store.data.projects.length ? (
-          <EmptyState title={t('project.empty')} action={t('project.add')} onAction={openCreate} />
-        ) : !projects.length ? (
-          <EmptyState title={t('project.empty')} />
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} onOpen={() => store.push(`project:${project.id}`)} />
-            ))}
-          </div>
-        )}
       </Content>
       {creating ? <ProjectForm onClose={() => setCreating(false)} /> : null}
       {addingExpense ? <ExpenseForm onClose={() => setAddingExpense(false)} /> : null}
       {scanning ? <ScanFlow onClose={() => setScanning(false)} /> : null}
+      {selected ? <ProjectSheet project={selected} onClose={() => setSelected(null)} /> : null}
+      {reviewInvoice ? <InvoiceReviewSheet invoice={reviewInvoice} onClose={() => setReviewInvoice(null)} /> : null}
     </Screen>
-  )
-}
-
-function KpiCard({ label, value, spark, color }: { label: string; value: string; spark: number[]; color: string }) {
-  return (
-    <Card className="flex items-end justify-between gap-2">
-      <div>
-        <div className="text-[13px] text-muted">{label}</div>
-        <Money className="mt-1 block text-[22px] font-bold tracking-tight">{value}</Money>
-      </div>
-      <Sparkline data={spark} color={color} />
-    </Card>
   )
 }
 
@@ -163,9 +252,9 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
   const spent = totalExpenses(project.id, store.data.expenses)
   const util = budgetUtilization(project, store.data.expenses)
   return (
-    <button type="button" className="overflow-hidden rounded-2xl border border-line bg-white text-start shadow-[0_1px_2px_rgba(17,24,39,0.04)]" onClick={onOpen}>
+    <button type="button" className="overflow-hidden rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white text-start shadow-[0_10px_28px_rgba(15,23,42,0.05)] transition duration-200 active:scale-[0.98]" onClick={onOpen}>
       <ProjectCover id={project.id} title={project.name} className="h-36 w-full" />
-        <div className="p-4">
+      <div className="p-4">
         <div className="flex items-start justify-between gap-2">
           <strong className="leading-5">{project.name}</strong>
           <Badge tone={statusTone(project.isActive, util)}>{project.isActive ? t('project.active') : t('Inactive')}</Badge>
@@ -189,6 +278,73 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
   )
 }
 
+function ProjectSheet({ project, onClose }: { project: Project; onClose: () => void }) {
+  const { t } = useTranslation()
+  const store = useStore()
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const spent = totalExpenses(project.id, store.data.expenses)
+  const income = totalIncome(project.id, store.data.invoices)
+  const client = store.data.clients.find((item) => item.name === project.clientName)
+  return (
+    <>
+      <Sheet title={project.name} onClose={onClose} actions={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>}>
+        <div className="flex flex-col gap-3">
+          <ProjectCover id={project.id} title={project.name} className="h-36 w-full rounded-2xl" />
+          <div className="flex items-center gap-2"><Initials name={project.clientName} /><span>{project.clientName}</span></div>
+          <Money className="text-3xl font-bold">{store.money(income - spent)}</Money>
+          <div>{t('Budget')}: <Money>{store.money(project.budget)}</Money></div>
+          <Button type="button" onClick={() => { onClose(); store.push(`project:${project.id}`) }}>{t('web.openProject')}</Button>
+          {client?.phone ? <Button variant="secondary" type="button" onClick={() => { window.location.href = `tel:${client.phone}` }}>{t('web.call')}</Button> : null}
+          {client?.email ? <Button variant="secondary" type="button" onClick={() => { window.location.href = `mailto:${client.email}` }}>{t('web.email')}</Button> : null}
+          {menu ? (
+            <div className="flex flex-col gap-2">
+              <Button variant="secondary" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>
+              <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
+            </div>
+          ) : null}
+        </div>
+      </Sheet>
+      {editing ? <ProjectForm project={project} onClose={() => setEditing(false)} /> : null}
+      {deleting ? (
+        <Confirm
+          message={t('web.deleteProjectConfirm')}
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => {
+            void deleteProjectCascade(store.user!.uid, project.id, store.data).catch((error: Error) => store.setError(error.message))
+            setDeleting(false)
+            onClose()
+          }}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function InvoiceReviewSheet({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
+  const { t } = useTranslation()
+  const store = useStore()
+  const feedback = useFeedback()
+  const status = invoiceStatus(invoice)
+  return (
+    <Sheet title={invoice.clientName} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <Money className="text-3xl font-bold">{store.money(invoice.amount)}</Money>
+        <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+        {!invoice.isPaid ? (
+          <Button type="button" onClick={() => {
+            void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => {
+              feedback.showSuccess(t('web.invoicePaid'))
+              onClose()
+            })
+          }}>{t('web.markPaid')}</Button>
+        ) : null}
+      </div>
+    </Sheet>
+  )
+}
+
 function ProjectDetail({ project }: { project: Project }) {
   const { t } = useTranslation()
   const store = useStore()
@@ -197,6 +353,7 @@ function ProjectDetail({ project }: { project: Project }) {
   const [addingExpense, setAddingExpense] = useState(false)
   const [addingInvoice, setAddingInvoice] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [menu, setMenu] = useState(false)
   const expenses = store.data.expenses.filter((item) => item.projectId === project.id).sort((a, b) => b.date - a.date)
   const invoices = store.data.invoices.filter((item) => item.projectId === project.id).sort((a, b) => b.createdDate - a.createdDate)
   const categories = categoryTotals(expenses)
@@ -209,11 +366,11 @@ function ProjectDetail({ project }: { project: Project }) {
 
   return (
     <Screen>
-      <BackBar title={project.name} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
+      <BackBar title={project.name} onBack={store.pop} action={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>} />
       <Content className={store.wide ? 'grid grid-cols-[minmax(280px,380px)_1fr] gap-4' : ''}>
         <div className="flex flex-col gap-3">
           <Card>
-            <ProjectCover id={project.id} title={project.name} className="mb-3 h-40 w-full rounded-xl" />
+            <ProjectCover id={project.id} title={project.name} className="mb-3 h-40 w-full rounded-2xl" />
             <div className="mb-3 flex items-center gap-2">
               <Initials name={project.clientName} />
               <div>
@@ -258,10 +415,15 @@ function ProjectDetail({ project }: { project: Project }) {
               ))}
             </Card>
           ) : null}
-          <div className="flex gap-2">
+          {menu ? (
+            <div className="flex gap-2">
+              <Button variant="secondary" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>
+              <Button variant="secondary" type="button" onClick={() => setExporting(true)}>{t('Export Project')}</Button>
+              <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
+            </div>
+          ) : (
             <Button variant="secondary" type="button" onClick={() => setExporting(true)}>{t('Export Project')}</Button>
-            <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
-          </div>
+          )}
         </div>
         <div className="flex flex-col gap-3">
           <Card>
@@ -272,7 +434,7 @@ function ProjectDetail({ project }: { project: Project }) {
             </div>
             {!expenses.length ? <button className="text-brand" type="button" onClick={() => setAddingExpense(true)}>{t('Add First Expense')}</button> : null}
             {expenses.map((expense) => (
-              <button key={expense.id} className="flex w-full items-center gap-3 border-b border-line-soft py-3 text-start last:border-0" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
+              <button key={expense.id} className="flex w-full items-center gap-3 border-b border-line-soft py-3 text-start last:border-0 active:scale-[0.98]" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
                 <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
                 <span className="min-w-0 flex-1 truncate">{expense.descriptionText}</span>
                 <Money>{store.money(expense.amount)}</Money>
@@ -288,7 +450,7 @@ function ProjectDetail({ project }: { project: Project }) {
             {!invoices.length ? <button className="text-brand" type="button" onClick={() => setAddingInvoice(true)}>{t('Add First Invoice')}</button> : null}
             <div className="text-sm text-muted">{t('{{a1}}/{{a2}} paid', { a1: paidCount, a2: invoices.length })}</div>
             {invoices.map((invoice) => (
-              <button key={invoice.id} className="mt-2 flex w-full items-center justify-between rounded-xl border border-line px-3 py-3 text-start" type="button" onClick={() => store.openRoute('invoices', `invoice:${invoice.id}`)}>
+              <button key={invoice.id} className="mt-2 flex w-full items-center justify-between rounded-2xl border border-[rgba(15,23,42,0.06)] px-3 py-3 text-start active:scale-[0.98]" type="button" onClick={() => store.openRoute('invoices', `invoice:${invoice.id}`)}>
                 <span className="flex items-center gap-2"><Initials name={invoice.clientName} />{invoice.clientName}</span>
                 <Money>{store.money(invoice.amount)}</Money>
               </button>
@@ -318,6 +480,7 @@ function ProjectDetail({ project }: { project: Project }) {
 function ProjectForm({ project, onClose }: { project?: Project; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const [name, setName] = useState(project?.name ?? '')
   const [clientName, setClientName] = useState(project?.clientName ?? '')
   const [useExisting, setUseExisting] = useState(false)
@@ -340,10 +503,11 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
       <div className="flex flex-col gap-3">
         <Field label={t('project.name')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         {!project && store.data.clients.length ? (
-          <div className="flex rounded-full bg-line-soft p-1">
-            <button type="button" className={`flex-1 rounded-full px-3 py-2 text-sm ${!useExisting ? 'bg-white font-semibold shadow-sm' : ''}`} onClick={() => setUseExisting(false)}>{t('Enter Name')}</button>
-            <button type="button" className={`flex-1 rounded-full px-3 py-2 text-sm ${useExisting ? 'bg-white font-semibold shadow-sm' : ''}`} onClick={() => setUseExisting(true)}>{t('Select Existing')}</button>
-          </div>
+          <SegmentedControl
+            value={useExisting ? 'existing' : 'new'}
+            onChange={(value) => setUseExisting(value === 'existing')}
+            options={[{ id: 'new', label: t('Enter Name') }, { id: 'existing', label: t('Select Existing') }]}
+          />
         ) : null}
         {useExisting && !project ? (
           <Field label={t('Select a client')}>
@@ -395,6 +559,8 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
         notes,
         lastModified: Date.now(),
       })
+      if (!project) feedback.showSuccess(t('web.projectCreated'))
+      else feedback.showSuccess(t('web.saved'))
       onClose()
     } catch (error) {
       store.setError(error instanceof Error ? error.message : t('general.genericError'))
@@ -421,7 +587,7 @@ function ExportSheet({ project, onClose }: { project: Project; onClose: () => vo
     <Sheet title={t('Export Project')} onClose={onClose} actions={<SaveButton label={t('Share')} onClick={() => void share()} />}>
       <label className="flex items-center gap-2"><input type="checkbox" checked={includeExpenses} onChange={(e) => setIncludeExpenses(e.target.checked)} /> {t('Include Expenses')}</label>
       <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={includeInvoices} onChange={(e) => setIncludeInvoices(e.target.checked)} /> {t('Include Invoices')}</label>
-      <pre className="mt-3 whitespace-pre-wrap rounded-2xl border border-line bg-canvas p-3 text-sm">{text}</pre>
+      <pre className="mt-3 whitespace-pre-wrap rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas p-3 text-sm">{text}</pre>
     </Sheet>
   )
   async function share() {

@@ -1,21 +1,41 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
+import { AddButton, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
 import { invoiceStatus } from '../domain/calc'
 import { deleteInvoiceDoc, ensureClientByName, saveInvoice } from '../data/repo'
 import type { Invoice, InvoiceFilter } from '../domain/types'
-import { Badge, Button, Card, Input, Money, Select } from '../ui/primitives'
+import { MoreHorizontal } from 'lucide-react'
+import { Badge, Button, Input, Money, Select } from '../ui/primitives'
 import { Initials } from '../ui/visuals'
+import { SegmentedControl } from '../ui/controls'
+import { SwipeRow } from '../ui/swipe'
+import { useFeedback } from '../ui/feedback'
 
 export function InvoicesScreen() {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<InvoiceFilter>('all')
   const [creating, setCreating] = useState(false)
+  const [selected, setSelected] = useState<Invoice | null>(null)
+
+  useEffect(() => {
+    if (feedback.createKind === 'invoice') {
+      setCreating(true)
+      feedback.consumeCreate()
+    }
+  }, [feedback.createKind])
+
+  useEffect(() => {
+    if (route?.startsWith('invoice:')) {
+      const invoice = store.data.invoices.find((item) => item.id === route.slice(8))
+      if (invoice) setSelected(invoice)
+    }
+  }, [route, store.data.invoices])
 
   const invoices = useMemo(() => store.data.invoices.filter((invoice) => {
     if (query && !invoice.clientName.toLowerCase().includes(query.toLowerCase())) return false
@@ -26,9 +46,9 @@ export function InvoicesScreen() {
     return true
   }).sort((a, b) => b.createdDate - a.createdDate), [store.data.invoices, query, filter])
 
-  if (route?.startsWith('invoice:')) {
-    const invoice = store.data.invoices.find((item) => item.id === route.slice(8))
-    if (invoice) return <InvoiceDetail invoice={invoice} />
+  const closeSelected = () => {
+    setSelected(null)
+    if (route?.startsWith('invoice:')) store.popToRoot()
   }
 
   return (
@@ -37,14 +57,17 @@ export function InvoicesScreen() {
       <Content>
         <div className="mb-3 flex items-center gap-3">
           <SearchBox value={query} onChange={setQuery} placeholder={t('Search invoices')} />
-          <AddButton label={t('invoice.add')} onClick={() => setCreating(true)} />
+          {store.wide ? <AddButton label={t('invoice.add')} onClick={() => setCreating(true)} /> : null}
         </div>
-        <div className="mb-3 flex flex-wrap gap-2">
-          {(['all', 'paid', 'unpaid', 'overdue'] as InvoiceFilter[]).map((item) => (
-            <button key={item} type="button" className={`rounded-full border px-3 py-1.5 text-sm ${filter === item ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`} onClick={() => setFilter(item)}>
-              {item === 'all' ? t('All') : t(`invoice.status.${item === 'unpaid' ? 'unpaid' : item}`)}
-            </button>
-          ))}
+        <div className="mb-3 overflow-x-auto">
+          <SegmentedControl
+            value={filter}
+            onChange={setFilter}
+            options={(['all', 'paid', 'unpaid', 'overdue'] as InvoiceFilter[]).map((item) => ({
+              id: item,
+              label: item === 'all' ? t('All') : t(`invoice.status.${item === 'unpaid' ? 'unpaid' : item}`),
+            }))}
+          />
         </div>
         {!store.data.invoices.length ? <EmptyState title={t('invoice.empty')} action={t('invoice.add')} onAction={() => setCreating(true)} /> : null}
         {store.data.invoices.length > 0 && !invoices.length ? <EmptyState title={t('No matching invoices')} /> : null}
@@ -52,58 +75,103 @@ export function InvoicesScreen() {
           {invoices.map((invoice) => {
             const status = invoiceStatus(invoice)
             return (
-              <button key={invoice.id} className="flex w-full items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-start" type="button" onClick={() => store.push(`invoice:${invoice.id}`)}>
-                <div className="flex items-center gap-2">
-                  <Initials name={invoice.clientName} />
-                  <div>
-                    <strong>{invoice.clientName}</strong>
-                    <div className="text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
+              <div key={invoice.id} className="overflow-hidden rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+                <SwipeRow
+                  onOpen={() => setSelected(invoice)}
+                  actions={[
+                    ...(!invoice.isPaid ? [{
+                      key: 'paid',
+                      label: t('web.markPaid'),
+                      tone: 'income' as const,
+                      onClick: () => {
+                        void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => {
+                          feedback.showUndo(t('web.invoicePaid'), t('web.undo'), () => { void saveInvoice(store.user!.uid, { ...invoice, isPaid: false }) })
+                        })
+                      },
+                    }] : []),
+                    {
+                      key: 'delete',
+                      label: t('action.delete'),
+                      tone: 'expense' as const,
+                      onClick: () => {
+                        void deleteInvoiceDoc(store.user!.uid, invoice.id)
+                        feedback.showUndo(t('web.invoiceDeleted'), t('web.undo'), () => { void saveInvoice(store.user!.uid, invoice) })
+                      },
+                    },
+                  ]}
+                >
+                  <div className="flex w-full items-center justify-between px-4 py-3 text-start">
+                    <div className="flex items-center gap-2">
+                      <Initials name={invoice.clientName} />
+                      <div>
+                        <strong>{invoice.clientName}</strong>
+                        <div className="text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
+                      </div>
+                    </div>
+                    <div className="text-end">
+                      <Money className="block">{store.money(invoice.amount)}</Money>
+                      <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+                    </div>
                   </div>
-                </div>
-                <div className="text-end">
-                  <Money className="block">{store.money(invoice.amount)}</Money>
-                  <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
-                </div>
-              </button>
+                </SwipeRow>
+              </div>
             )
           })}
         </div>
       </Content>
       {creating ? <InvoiceForm onClose={() => setCreating(false)} /> : null}
+      {selected ? <InvoiceSheet invoice={selected} onClose={closeSelected} /> : null}
     </Screen>
   )
 }
 
-function InvoiceDetail({ invoice }: { invoice: Invoice }) {
+function InvoiceSheet({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [menu, setMenu] = useState(false)
   const project = store.data.projects.find((item) => item.id === invoice.projectId)
+  const client = store.data.clients.find((item) => item.name === invoice.clientName)
   const status = invoiceStatus(invoice)
   return (
-    <Screen>
-      <BackBar title={t('invoice.details')} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
-      <Content>
-        <Card className="flex flex-col gap-3">
+    <>
+      <Sheet title={t('invoice.details')} onClose={onClose} actions={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>}>
+        <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2"><Initials name={invoice.clientName} /><strong>{invoice.clientName}</strong></div>
           <Money className="text-3xl font-bold">{store.money(invoice.amount)}</Money>
           <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
           <div>{t('invoice.dueDate')}: {new Date(invoice.dueDate).toLocaleDateString(store.locale)}</div>
           <div>{project?.name ?? t('invoice.none')}</div>
-          <Button variant="secondary" type="button" onClick={() => void saveInvoice(store.user!.uid, { ...invoice, isPaid: !invoice.isPaid })}>{invoice.isPaid ? t('invoice.status.unpaid') : t('invoice.status.paid')}</Button>
-          <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
-        </Card>
-      </Content>
+          {!invoice.isPaid ? (
+            <Button type="button" onClick={() => {
+              void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => {
+                feedback.showSuccess(t('web.invoicePaid'))
+                onClose()
+              })
+            }}>{t('web.markPaid')}</Button>
+          ) : null}
+          {client?.phone ? <Button variant="secondary" type="button" onClick={() => { window.location.href = `tel:${client.phone}` }}>{t('web.call')}</Button> : null}
+          {client?.email ? <Button variant="secondary" type="button" onClick={() => { window.location.href = `mailto:${client.email}` }}>{t('web.email')}</Button> : null}
+          {menu ? (
+            <div className="flex flex-col gap-2">
+              <Button variant="secondary" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>
+              <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
+            </div>
+          ) : null}
+        </div>
+      </Sheet>
       {editing ? <InvoiceForm invoice={invoice} onClose={() => setEditing(false)} /> : null}
-      {deleting ? <Confirm message={t('Are you sure you want to delete this invoice?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteInvoiceDoc(store.user!.uid, invoice.id); store.pop() }} /> : null}
-    </Screen>
+      {deleting ? <Confirm message={t('Are you sure you want to delete this invoice?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteInvoiceDoc(store.user!.uid, invoice.id); onClose() }} /> : null}
+    </>
   )
 }
 
 export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { invoice?: Invoice; projectId?: string; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const [amount, setAmount] = useState(invoice ? String(invoice.amount) : '')
   const [clientName, setClientName] = useState(invoice?.clientName ?? '')
   const [useExisting, setUseExisting] = useState(false)
@@ -115,10 +183,11 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
     <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
         {!invoice && store.data.clients.length ? (
-          <div className="flex rounded-full bg-line-soft p-1">
-            <button type="button" className={`flex-1 rounded-full px-3 py-2 text-sm ${!useExisting ? 'bg-white font-semibold shadow-sm' : ''}`} onClick={() => setUseExisting(false)}>{t('Enter Name')}</button>
-            <button type="button" className={`flex-1 rounded-full px-3 py-2 text-sm ${useExisting ? 'bg-white font-semibold shadow-sm' : ''}`} onClick={() => setUseExisting(true)}>{t('Select Existing')}</button>
-          </div>
+          <SegmentedControl
+            value={useExisting ? 'existing' : 'new'}
+            onChange={(value) => setUseExisting(value === 'existing')}
+            options={[{ id: 'new', label: t('Enter Name') }, { id: 'existing', label: t('Select Existing') }]}
+          />
         ) : null}
         {useExisting && !invoice ? (
           <Field label={t('Select a client')}>
@@ -153,6 +222,7 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
         projectId: projectId || null,
         lastModified: Date.now(),
       })
+      feedback.showSuccess(isPaid && !invoice?.isPaid ? t('web.invoicePaid') : t('web.saved'))
       onClose()
     } catch (error) {
       store.setError(error instanceof Error ? error.message : t('general.genericError'))

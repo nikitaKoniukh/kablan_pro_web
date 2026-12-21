@@ -6,11 +6,13 @@ import {
   FolderKanban,
   LayoutDashboard,
   MoreHorizontal,
+  Plus,
+  ScanLine,
   Settings,
   Users,
   Wallet,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useStore } from './state/store'
@@ -28,6 +30,9 @@ import type { AppTab } from './domain/types'
 import { Button } from './ui/primitives'
 import { Initials } from './ui/visuals'
 import { cn } from './lib/cn'
+import { FeedbackProvider, SuccessToast, useFeedback } from './ui/feedback'
+import { ListSkeleton } from './ui/controls'
+import { Sheet } from './ui/components'
 
 const TABS: { id: AppTab; key: string }[] = [
   { id: 'projects', key: 'dashboard.title' },
@@ -39,8 +44,8 @@ const TABS: { id: AppTab; key: string }[] = [
   { id: 'settings', key: 'tab.settings' },
 ]
 
-const PRIMARY_TABS: AppTab[] = ['projects', 'analytics', 'expenses', 'invoices']
-const MORE_TABS: AppTab[] = ['labor', 'clients', 'settings']
+const PRIMARY_TABS: AppTab[] = ['projects', 'expenses', 'invoices']
+const MORE_TABS: AppTab[] = ['analytics', 'labor', 'clients', 'settings']
 
 function TabIcon({ id, className }: { id: AppTab; className?: string }) {
   const props = { className: cn('h-[18px] w-[18px]', className) }
@@ -55,22 +60,32 @@ function TabIcon({ id, className }: { id: AppTab; className?: string }) {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/privacy" element={<PrivacyPage />} />
-      <Route path="/terms" element={<TermsPage />} />
-      <Route path="/support" element={<SupportPage />} />
-      <Route path="/delete-account" element={<DeleteAccountPage />} />
-      <Route path="/*" element={<AppShell />} />
-    </Routes>
+    <FeedbackProvider>
+      <Routes>
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/support" element={<SupportPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
+        <Route path="/*" element={<AppShell />} />
+      </Routes>
+      <SuccessToast />
+    </FeedbackProvider>
   )
 }
 
 function AppShell() {
   const store = useStore()
   const { t } = useTranslation()
+  const feedback = useFeedback()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   if (!store.authReady) {
-    return <div className="grid min-h-dvh place-items-center text-muted">{t('web.loading')}</div>
+    return (
+      <div className="mx-auto min-h-dvh max-w-lg px-5 py-10">
+        <p className="mb-4 text-muted">{t('web.loading')}</p>
+        <ListSkeleton />
+      </div>
+    )
   }
   if (!store.user) {
     return (
@@ -96,14 +111,15 @@ function AppShell() {
 
   const openTab = (id: AppTab) => {
     setMoreOpen(false)
+    setAddOpen(false)
     if (store.tab === id) store.popToRoot()
     else store.setTab(id)
   }
 
   const sideNav = (
-    <nav className="sticky top-0 flex h-dvh w-[232px] shrink-0 flex-col overflow-y-auto border-e border-line bg-white px-3 py-5">
+    <nav className="sticky top-0 flex h-dvh w-[232px] shrink-0 flex-col overflow-y-auto border-e border-[rgba(15,23,42,0.06)] bg-white/90 px-3 py-5 backdrop-blur-xl">
       <div className="mb-5 flex items-center gap-2 px-2">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-white">
+        <span className="grid h-9 w-9 place-items-center rounded-2xl bg-brand text-white">
           <FolderKanban className="h-4 w-4" />
         </span>
         <strong className="text-base">KablanPro</strong>
@@ -113,7 +129,7 @@ function AppShell() {
           key={tab.id}
           type="button"
           className={cn(
-            'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm text-ink',
+            'flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-start text-sm text-ink active:scale-[0.98]',
             store.tab === tab.id ? 'bg-brand font-semibold text-white' : 'hover:bg-canvas',
           )}
           onClick={() => openTab(tab.id)}
@@ -122,7 +138,7 @@ function AppShell() {
           {t(tab.key)}
         </button>
       ))}
-      <div className="mt-auto flex items-center gap-2 rounded-xl px-2 py-3">
+      <div className="mt-auto flex items-center gap-2 rounded-2xl px-2 py-3">
         <Initials name={store.user.displayName || store.user.email || 'KP'} className="h-9 w-9" />
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{store.user.displayName || store.user.email}</div>
@@ -134,17 +150,29 @@ function AppShell() {
 
   const mobileNav = (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white/95 px-1 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
-        {PRIMARY_TABS.map((id) => {
+      <nav className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-20 grid grid-cols-5 items-end rounded-[28px] border border-white/70 bg-white/75 px-1 py-2 shadow-[0_12px_40px_rgba(15,23,42,0.12)] backdrop-blur-xl">
+        {PRIMARY_TABS.slice(0, 2).map((id) => {
           const tab = TABS.find((item) => item.id === id)!
           return (
-            <button key={id} type="button" className={cn('flex w-full min-w-0 flex-col items-center gap-1 overflow-hidden px-0.5 py-1 text-[10px] leading-tight text-muted', store.tab === id && 'font-semibold text-brand')} onClick={() => openTab(id)}>
+            <button key={id} type="button" className={cn('flex w-full min-w-0 flex-col items-center gap-1 overflow-hidden px-0.5 py-1 text-[10px] leading-tight text-muted active:scale-[0.98]', store.tab === id && 'font-semibold text-brand')} onClick={() => openTab(id)}>
               <TabIcon id={id} className="h-[22px] w-[22px]" />
               <span className="w-full text-center">{t(tab.key)}</span>
             </button>
           )
         })}
-        <button type="button" className={cn('flex w-full min-w-0 flex-col items-center gap-1 overflow-hidden px-0.5 py-1 text-[10px] leading-tight text-muted', (MORE_TABS.includes(store.tab) || moreOpen) && 'font-semibold text-brand')} onClick={() => setMoreOpen((open) => !open)}>
+        <button type="button" aria-label={t('web.quickAdd')} className="mx-auto -mt-6 grid h-14 w-14 place-items-center rounded-full bg-brand text-white shadow-[0_10px_24px_rgba(37,99,235,0.35)] active:scale-[0.98]" onClick={() => { setMoreOpen(false); setAddOpen(true) }}>
+          <Plus className="h-6 w-6" />
+        </button>
+        {PRIMARY_TABS.slice(2).map((id) => {
+          const tab = TABS.find((item) => item.id === id)!
+          return (
+            <button key={id} type="button" className={cn('flex w-full min-w-0 flex-col items-center gap-1 overflow-hidden px-0.5 py-1 text-[10px] leading-tight text-muted active:scale-[0.98]', store.tab === id && 'font-semibold text-brand')} onClick={() => openTab(id)}>
+              <TabIcon id={id} className="h-[22px] w-[22px]" />
+              <span className="w-full text-center">{t(tab.key)}</span>
+            </button>
+          )
+        })}
+        <button type="button" className={cn('flex w-full min-w-0 flex-col items-center gap-1 overflow-hidden px-0.5 py-1 text-[10px] leading-tight text-muted active:scale-[0.98]', (MORE_TABS.includes(store.tab) || moreOpen) && 'font-semibold text-brand')} onClick={() => setMoreOpen((open) => !open)}>
           <MoreHorizontal className="h-[22px] w-[22px]" />
           <span className="w-full text-center">{t('web.more')}</span>
         </button>
@@ -152,11 +180,11 @@ function AppShell() {
       {moreOpen ? (
         <>
           <div className="fixed inset-0 z-20" onClick={() => setMoreOpen(false)} />
-          <div className="fixed inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 rounded-2xl border border-line bg-white p-2 shadow-xl">
+          <div className="fixed inset-x-3 bottom-[calc(88px+env(safe-area-inset-bottom))] z-30 rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white/95 p-2 shadow-xl backdrop-blur-xl">
             {MORE_TABS.map((id) => {
               const tab = TABS.find((item) => item.id === id)!
               return (
-                <button key={id} type="button" className={cn('flex w-full items-center gap-2.5 rounded-xl px-3 py-3 text-start text-sm', store.tab === id && 'bg-brand-soft font-semibold text-brand')} onClick={() => openTab(id)}>
+                <button key={id} type="button" className={cn('flex w-full items-center gap-2.5 rounded-2xl px-3 py-3 text-start text-sm active:scale-[0.98]', store.tab === id && 'bg-brand-soft font-semibold text-brand')} onClick={() => openTab(id)}>
                   <TabIcon id={id} />
                   {t(tab.key)}
                 </button>
@@ -164,6 +192,16 @@ function AppShell() {
             })}
           </div>
         </>
+      ) : null}
+      {addOpen ? (
+        <Sheet title={t('web.quickAdd')} onClose={() => setAddOpen(false)}>
+          <div className="flex flex-col gap-2">
+            <ActionRow icon={<Wallet className="h-4 w-4" />} label={t('expense.add')} onClick={() => { setAddOpen(false); store.setTab('expenses'); feedback.requestCreate('expense') }} />
+            <ActionRow icon={<ScanLine className="h-4 w-4" />} label={t('scan.title')} onClick={() => { setAddOpen(false); store.setTab('expenses'); feedback.requestCreate('scan') }} />
+            <ActionRow icon={<FileText className="h-4 w-4" />} label={t('web.newInvoice')} onClick={() => { setAddOpen(false); store.setTab('invoices'); feedback.requestCreate('invoice') }} />
+            <ActionRow icon={<FolderKanban className="h-4 w-4" />} label={t('web.newProject')} onClick={() => { setAddOpen(false); store.setTab('projects'); feedback.requestCreate('project') }} />
+          </div>
+        </Sheet>
       ) : null}
     </>
   )
@@ -177,7 +215,7 @@ function AppShell() {
             <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => openTab('settings')}>
               <Bell className="h-4 w-4" />
             </Button>
-            <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm text-muted">
+            <div className="rounded-2xl border border-[rgba(15,23,42,0.06)] bg-white px-3 py-2 text-sm text-muted">
               {new Intl.DateTimeFormat(store.locale, { month: 'long', year: 'numeric' }).format(Date.now())}
             </div>
           </div>
@@ -197,11 +235,20 @@ function AppShell() {
   )
 }
 
+function ActionRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="flex items-center gap-3 rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas px-4 py-3 text-start text-sm font-semibold active:scale-[0.98]" onClick={onClick}>
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-brand">{icon}</span>
+      {label}
+    </button>
+  )
+}
+
 function ConfirmLikeError({ message, onClose }: { message: string; onClose: () => void }) {
   const { t } = useTranslation()
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
+      <div className="w-full max-w-md rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
         <p>{message}</p>
         <Button className="mt-4" type="button" onClick={onClose}>{t('general.ok')}</Button>
       </div>

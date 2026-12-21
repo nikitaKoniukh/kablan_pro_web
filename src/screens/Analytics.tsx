@@ -7,35 +7,41 @@ import type { AnalyticsPeriod } from '../domain/types'
 import { Content, PageHeader, Screen } from '../ui/components'
 import { IncomeExpenseChart, Sparkline } from '../ui/charts'
 import { Card, Money, ProgressBar } from '../ui/primitives'
+import { PeriodPicker } from '../ui/controls'
 import { Initials, ProjectCover, utilColor } from '../ui/visuals'
 
-const PERIODS: AnalyticsPeriod[] = ['7D', '30D', '90D', '1Y', 'All']
+type DashPeriod = '1M' | '3M' | '6M' | '1Y' | 'ALL'
 
-function periodLabel(period: AnalyticsPeriod, t: (key: string) => string): string {
-  if (period === 'All') return t('All')
-  if (period === '1Y') return t('subscription.perYear')
-  const count = period === '7D' ? 7 : period === '30D' ? 30 : 90
-  return `${count} ${t('labor.daysUnit')}`
+const PERIODS: { id: DashPeriod; label: string }[] = [
+  { id: '1M', label: '1M' },
+  { id: '3M', label: '3M' },
+  { id: '6M', label: '6M' },
+  { id: '1Y', label: '1Y' },
+  { id: 'ALL', label: 'ALL' },
+]
+
+function toAnalyticsPeriod(period: DashPeriod): AnalyticsPeriod {
+  if (period === '1M') return '30D'
+  if (period === '3M' || period === '6M') return period === '3M' ? '90D' : '1Y'
+  if (period === '1Y') return '1Y'
+  return 'All'
 }
 
 export function AnalyticsScreen() {
   const { t } = useTranslation()
   const store = useStore()
-  const [period, setPeriod] = useState<AnalyticsPeriod>('1Y')
-  const stats = useMemo(() => buildAnalytics(period, store.data.projects, store.data.expenses, store.data.invoices), [period, store.data])
+  const [period, setPeriod] = useState<DashPeriod>('1Y')
+  const stats = useMemo(() => {
+    const built = buildAnalytics(toAnalyticsPeriod(period), store.data.projects, store.data.expenses, store.data.invoices)
+    if (period !== '6M') return built
+    return { ...built, monthlyTrend: built.monthlyTrend.slice(-6) }
+  }, [period, store.data])
   const maxStatus = Math.max(1, stats.totalIncome, stats.pendingIncome, stats.overdueAmount)
 
   return (
     <Screen>
-      <PageHeader kicker={periodLabel(period, t)} title={t('analytics.title')} />
+      <PageHeader kicker={period} title={t('analytics.title')} />
       <Content>
-        <div className="mb-3 flex flex-wrap gap-2">
-          {PERIODS.map((item) => (
-            <button key={item} type="button" className={`rounded-full border px-3 py-1.5 text-sm ${period === item ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`} onClick={() => setPeriod(item)}>
-              {periodLabel(item, t)}
-            </button>
-          ))}
-        </div>
         <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.netBalance')}</div><Money className={`mt-1 block text-xl font-bold ${stats.netBalance >= 0 ? 'text-income' : 'text-expense'}`}>{store.money(stats.netBalance)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.income - point.expenses)} color="#2563EB" /></Card>
           <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.income')}</div><Money className="mt-1 block text-xl font-bold text-income">{store.money(stats.totalIncome)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.income)} color="#10B981" /></Card>
@@ -47,6 +53,7 @@ export function AnalyticsScreen() {
           {!stats.showMonthlyTrend || !stats.monthlyTrend.length ? <p className="mt-2 text-sm text-muted">{t('analytics.noTrendData')}</p> : (
             <IncomeExpenseChart data={stats.monthlyTrend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} />
           )}
+          <PeriodPicker value={period} onChange={setPeriod} options={PERIODS} />
         </Card>
         <div className="grid gap-3 lg:grid-cols-2">
           <Card>

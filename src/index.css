@@ -2,11 +2,11 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #F7F8FA;
+  --color-canvas: #F8F9FB;
   --color-ink: #111827;
   --color-muted: #6B7280;
-  --color-line: #E5E7EB;
-  --color-line-soft: #EEF0F4;
+  --color-line: #E8EBF0;
+  --color-line-soft: #F0F2F6;
   --color-brand: #2563EB;
   --color-brand-soft: #EFF6FF;
   --color-income: #10B981;
@@ -19,24 +19,25 @@
 
 :root {
   color: #111827;
-  background: #F7F8FA;
+  background: #F8F9FB;
   font-family: Inter, "Noto Sans Hebrew", "Segoe UI", sans-serif;
 }
 
 @layer base {
   * { box-sizing: border-box; }
   html, body, #root { margin: 0; min-height: 100%; }
-  body { background: #F7F8FA; color: #111827; }
+  body { background: #F8F9FB; color: #111827; }
   button, input, select, textarea { font: inherit; }
   button { cursor: pointer; }
   a { color: #2563EB; }
   :focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+  button, a, [role="button"] { transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease; }
 }
 
 .money { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
 
-.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; background: #F7F8FA; border: 1px solid #E5E7EB; border-radius: 12px; padding: 10px; }
-.calendar button { border: 0; border-radius: 8px; padding: 8px 0; background: transparent; color: #111827; min-height: 36px; }
+.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; background: #F8F9FB; border: 1px solid #E8EBF0; border-radius: 16px; padding: 10px; }
+.calendar button { border: 0; border-radius: 10px; padding: 8px 0; background: transparent; color: #111827; min-height: 36px; }
 .calendar button:hover { background: #EFF6FF; }
 .calendar button.selected { background: #2563EB; color: white; font-weight: 700; }
 .calendar .dow { text-align: center; color: #6B7280; font-size: 12px; font-weight: 600; padding: 4px 0; }
@@ -44,3 +45,38 @@
 .chevron-prev { transform: rotate(180deg); }
 [dir="rtl"] .chevron-prev { transform: none; }
 [dir="rtl"] .chevron-next { transform: rotate(180deg); }
+
+.hero-balance {
+  background: linear-gradient(160deg, #3B82F6 0%, #2563EB 48%, #1D4ED8 100%);
+}
+
+.sheet-spring {
+  animation: sheet-up 420ms cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+.panel-slide {
+  animation: panel-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[dir="rtl"] .panel-slide {
+  animation-name: panel-in-rtl;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(18%) scale(0.98); opacity: 0.6; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes panel-in {
+  from { transform: translateX(24px); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes panel-in-rtl {
+  from { transform: translateX(-24px); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  button:active, a:active { transform: none; }
+}

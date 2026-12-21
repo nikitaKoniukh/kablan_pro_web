@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNo
 import { cn } from '../lib/cn'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-45',
+  'inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45',
   {
     variants: {
       variant: {
@@ -36,7 +36,7 @@ export function Button({
 }
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)]', className)} {...props} />
+  return <div className={cn('rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.05)]', className)} {...props} />
 }
 
 export function Badge({ className, tone = 'brand', ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: 'brand' | 'income' | 'expense' | 'warning' | 'muted' }) {

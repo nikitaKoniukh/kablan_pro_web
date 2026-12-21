@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { AddButton, BackBar, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
+import { AddButton, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { LABOR_TYPES, newId } from '../domain/enums'
 import { workerDaysWorked, workerTotalEarned, workerTotalUnits } from '../domain/calc'
 import { deleteWorkerKeepExpenses, saveWorker } from '../data/repo'
@@ -15,18 +16,25 @@ export function LaborScreen() {
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
+  const [selected, setSelected] = useState<LaborDetails | null>(null)
   const workers = useMemo(() => store.data.workers.filter((worker) => {
     const q = query.toLowerCase()
     return !q || worker.workerName.toLowerCase().includes(q) || (worker.notes ?? '').toLowerCase().includes(q)
   }), [store.data.workers, query])
 
-  if (route?.startsWith('worker:')) {
-    const worker = store.data.workers.find((item) => item.id === route.slice(7))
-    if (worker) return <WorkerDetail worker={worker} />
-  }
+  useEffect(() => {
+    if (route?.startsWith('worker:')) {
+      const worker = store.data.workers.find((item) => item.id === route.slice(7))
+      if (worker) setSelected(worker)
+    }
+  }, [route, store.data.workers])
 
   const totalCost = store.data.expenses.filter((expense) => expense.category === 'LABOR').reduce((sum, expense) => sum + expense.amount, 0)
   const openCreate = () => setCreating(true)
+  const closeSelected = () => {
+    setSelected(null)
+    if (route?.startsWith('worker:')) store.popToRoot()
+  }
 
   return (
     <Screen>
@@ -38,12 +46,13 @@ export function LaborScreen() {
         </div>
         <div className="mb-3 flex items-center gap-3">
           <SearchBox value={query} onChange={setQuery} placeholder={t('labor.searchPrompt')} />
-          <AddButton label={t('labor.add')} onClick={openCreate} />
+          {store.wide ? <AddButton label={t('labor.add')} onClick={openCreate} /> : null}
         </div>
         {!store.data.workers.length ? <EmptyState title={t('labor.noLabor')} action={t('labor.add')} onAction={openCreate} /> : null}
+        {store.data.workers.length > 0 && !workers.length ? <EmptyState title={t('labor.noLabor')} /> : null}
         <div className="flex flex-col gap-2">
           {workers.map((worker) => (
-            <button key={worker.id} className="flex w-full items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-start" type="button" onClick={() => store.push(`worker:${worker.id}`)}>
+            <button key={worker.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelected(worker)}>
               <div className="flex items-center gap-2">
                 <Initials name={worker.workerName} />
                 <div>
@@ -57,21 +66,22 @@ export function LaborScreen() {
         </div>
       </Content>
       {creating ? <WorkerForm onClose={() => setCreating(false)} /> : null}
+      {selected ? <WorkerSheet worker={selected} onClose={closeSelected} /> : null}
     </Screen>
   )
 }
 
-function WorkerDetail({ worker }: { worker: LaborDetails }) {
+function WorkerSheet({ worker, onClose }: { worker: LaborDetails; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [menu, setMenu] = useState(false)
   const expenses = store.data.expenses.filter((item) => item.workerId === worker.id)
   return (
-    <Screen>
-      <BackBar title={worker.workerName} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
-      <Content>
-        <Card className="mb-3 flex flex-col gap-2">
+    <>
+      <Sheet title={worker.workerName} onClose={onClose} actions={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>}>
+        <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2"><Initials name={worker.workerName} /><strong>{worker.workerName}</strong></div>
           <div>{t(`labor.type.${worker.laborType.toLowerCase()}`)}</div>
           {worker.hourlyRate != null ? <div>{t('labor.ratePerHour')}: <Money>{store.money(worker.hourlyRate)}</Money></div> : null}
@@ -81,18 +91,23 @@ function WorkerDetail({ worker }: { worker: LaborDetails }) {
           <div>{t('labor.daysWorked')}: {workerDaysWorked(worker.id, store.data.expenses)}</div>
           <div>{workerTotalUnits(worker.id, store.data.expenses)}</div>
           {worker.notes ? <div>{worker.notes}</div> : null}
-          <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
-        </Card>
-        {expenses.map((expense) => (
-          <button key={expense.id} className="mb-2 flex w-full items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-start" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
-            <span className="flex items-center gap-2"><ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />{expense.descriptionText}</span>
-            <Money>{store.money(expense.amount)}</Money>
-          </button>
-        ))}
-      </Content>
+          {expenses.map((expense) => (
+            <button key={expense.id} className="flex w-full items-center justify-between rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas px-3 py-3 text-start" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
+              <span className="flex items-center gap-2"><ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />{expense.descriptionText}</span>
+              <Money>{store.money(expense.amount)}</Money>
+            </button>
+          ))}
+          {menu ? (
+            <div className="flex flex-col gap-2">
+              <Button variant="secondary" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>
+              <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
+            </div>
+          ) : null}
+        </div>
+      </Sheet>
       {editing ? <WorkerForm worker={worker} onClose={() => setEditing(false)} /> : null}
-      {deleting ? <Confirm message={t('Are you sure you want to delete this worker?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteWorkerKeepExpenses(store.user!.uid, worker.id, store.data); store.pop() }} /> : null}
-    </Screen>
+      {deleting ? <Confirm message={t('Are you sure you want to delete this worker?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteWorkerKeepExpenses(store.user!.uid, worker.id, store.data); onClose() }} /> : null}
+    </>
   )
 }
 

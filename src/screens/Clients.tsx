@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { AddButton, BackBar, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
+import { AddButton, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { newId } from '../domain/enums'
 import { deleteClientDoc, renameClientLinks, saveClient } from '../data/repo'
 import type { Client } from '../domain/types'
-import { Button, Card, Input, Textarea } from '../ui/primitives'
+import { Button, Input, Textarea } from '../ui/primitives'
 import { Initials } from '../ui/visuals'
 
 export function ClientsScreen() {
@@ -14,14 +15,22 @@ export function ClientsScreen() {
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
+  const [selected, setSelected] = useState<Client | null>(null)
   const clients = useMemo(() => store.data.clients.filter((client) => {
     const q = query.toLowerCase()
     return !q || client.name.toLowerCase().includes(q) || (client.email ?? '').toLowerCase().includes(q) || (client.phone ?? '').includes(q)
   }).sort((a, b) => a.name.localeCompare(b.name)), [store.data.clients, query])
 
-  if (route?.startsWith('client:')) {
-    const client = store.data.clients.find((item) => item.id === route.slice(7))
-    if (client) return <ClientDetail client={client} />
+  useEffect(() => {
+    if (route?.startsWith('client:')) {
+      const client = store.data.clients.find((item) => item.id === route.slice(7))
+      if (client) setSelected(client)
+    }
+  }, [route, store.data.clients])
+
+  const closeSelected = () => {
+    setSelected(null)
+    if (route?.startsWith('client:')) store.popToRoot()
   }
 
   return (
@@ -30,12 +39,13 @@ export function ClientsScreen() {
       <Content>
         <div className="mb-3 flex items-center gap-3">
           <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name, email, or phone')} />
-          <AddButton label={t('client.add')} onClick={() => setCreating(true)} />
+          {store.wide ? <AddButton label={t('client.add')} onClick={() => setCreating(true)} /> : null}
         </div>
         {!store.data.clients.length ? <EmptyState title={t('client.empty')} action={t('client.add')} onAction={() => setCreating(true)} /> : null}
+        {store.data.clients.length > 0 && !clients.length ? <EmptyState title={t('client.empty')} /> : null}
         <div className="flex flex-col gap-2">
           {clients.map((client) => (
-            <button key={client.id} className="flex w-full items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-start" type="button" onClick={() => store.push(`client:${client.id}`)}>
+            <button key={client.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelected(client)}>
               <span className="flex items-center gap-2"><Initials name={client.name} /><strong>{client.name}</strong></span>
               <span className="text-sm text-muted">{client.phone ?? client.email ?? ''}</span>
             </button>
@@ -43,31 +53,39 @@ export function ClientsScreen() {
         </div>
       </Content>
       {creating ? <ClientForm onClose={() => setCreating(false)} /> : null}
+      {selected ? <ClientSheet client={selected} onClose={closeSelected} /> : null}
     </Screen>
   )
 }
 
-function ClientDetail({ client }: { client: Client }) {
+function ClientSheet({ client, onClose }: { client: Client; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [menu, setMenu] = useState(false)
   return (
-    <Screen>
-      <BackBar title={client.name} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
-      <Content>
-        <Card className="flex flex-col gap-3">
+    <>
+      <Sheet title={client.name} onClose={onClose} actions={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>}>
+        <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2"><Initials name={client.name} className="h-10 w-10" /><strong>{client.name}</strong></div>
           <div>{client.email ?? t('No contact details')}</div>
           <div>{client.phone}</div>
           <div>{client.address}</div>
           <div>{client.notes}</div>
-          <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('Delete Client')}</Button>
-        </Card>
-      </Content>
+          {client.phone ? <Button type="button" onClick={() => { window.location.href = `tel:${client.phone}` }}>{t('web.call')}</Button> : null}
+          {client.email ? <Button variant="secondary" type="button" onClick={() => { window.location.href = `mailto:${client.email}` }}>{t('web.email')}</Button> : null}
+          {menu ? (
+            <div className="flex flex-col gap-2">
+              <Button variant="secondary" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>
+              <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('Delete Client')}</Button>
+            </div>
+          ) : null}
+        </div>
+      </Sheet>
       {editing ? <ClientForm client={client} onClose={() => setEditing(false)} /> : null}
-      {deleting ? <Confirm message={t('Are you sure you want to delete this client?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteClientDoc(store.user!.uid, client.id); store.pop() }} /> : null}
-    </Screen>
+      {deleting ? <Confirm message={t('Are you sure you want to delete this client?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteClientDoc(store.user!.uid, client.id); onClose() }} /> : null}
+    </>
   )
 }
 
