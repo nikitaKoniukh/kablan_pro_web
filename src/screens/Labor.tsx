@@ -4,7 +4,6 @@ import { useStore } from '../state/store'
 import { AddButton, BackBar, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { LABOR_TYPES, newId } from '../domain/enums'
 import { workerDaysWorked, workerTotalEarned, workerTotalUnits } from '../domain/calc'
-import { canCreateWorker } from '../domain/freeTier'
 import { deleteWorkerKeepExpenses, saveWorker } from '../data/repo'
 import type { LaborDetails, LaborType } from '../domain/types'
 import { Button, Card, Input, Money, Select, Textarea } from '../ui/primitives'
@@ -16,7 +15,6 @@ export function LaborScreen() {
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const [limit, setLimit] = useState(false)
   const workers = useMemo(() => store.data.workers.filter((worker) => {
     const q = query.toLowerCase()
     return !q || worker.workerName.toLowerCase().includes(q) || (worker.notes ?? '').toLowerCase().includes(q)
@@ -28,7 +26,7 @@ export function LaborScreen() {
   }
 
   const totalCost = store.data.expenses.filter((expense) => expense.category === 'LABOR').reduce((sum, expense) => sum + expense.amount, 0)
-  const openCreate = () => canCreateWorker(store.data.workers.length) ? setCreating(true) : setLimit(true)
+  const openCreate = () => setCreating(true)
 
   return (
     <Screen>
@@ -59,7 +57,6 @@ export function LaborScreen() {
         </div>
       </Content>
       {creating ? <WorkerForm onClose={() => setCreating(false)} /> : null}
-      {limit ? <Sheet title={t('subscription.upgradeTitle')} onClose={() => setLimit(false)}><p>{t('subscription.workerLimitReached')}</p><p className="text-muted">{t('web.freePlanNote')}</p></Sheet> : null}
     </Screen>
   )
 }

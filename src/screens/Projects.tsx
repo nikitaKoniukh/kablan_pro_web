@@ -6,7 +6,6 @@ import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, Pag
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
 import { balance, budgetUtilization, categoryTotals, invoiceStatus, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
 import { buildAnalytics } from '../domain/analytics'
-import { canCreateProject } from '../domain/freeTier'
 import { generateProjectExportText } from '../domain/projectExport'
 import { deleteProjectCascade, ensureClientByName, saveProject } from '../data/repo'
 import { ExpenseForm, ScanFlow } from './Expenses'
@@ -25,7 +24,6 @@ export function ProjectsScreen() {
   const [creating, setCreating] = useState(false)
   const [addingExpense, setAddingExpense] = useState(false)
   const [scanning, setScanning] = useState(false)
-  const [limit, setLimit] = useState(false)
 
   const projects = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -53,7 +51,7 @@ export function ProjectsScreen() {
     if (project) return <ProjectDetail project={project} />
   }
 
-  const openCreate = () => canCreateProject(store.data.projects.length) ? setCreating(true) : setLimit(true)
+  const openCreate = () => setCreating(true)
   const trend = stats.monthlyTrend
   const sparkBalance = trend.map((point) => point.income - point.expenses)
   const sparkExpenses = trend.map((point) => point.expenses)
@@ -143,12 +141,6 @@ export function ProjectsScreen() {
       {creating ? <ProjectForm onClose={() => setCreating(false)} /> : null}
       {addingExpense ? <ExpenseForm onClose={() => setAddingExpense(false)} /> : null}
       {scanning ? <ScanFlow onClose={() => setScanning(false)} /> : null}
-      {limit ? (
-        <Sheet title={t('subscription.upgradeTitle')} onClose={() => setLimit(false)}>
-          <p>{t('subscription.projectLimitReached')}</p>
-          <p className="text-muted">{t('web.freePlanNote')}</p>
-        </Sheet>
-      ) : null}
     </Screen>
   )
 }

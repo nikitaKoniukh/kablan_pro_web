@@ -19,11 +19,6 @@ export function SettingsScreen() {
     <Screen>
       <PageHeader title={t('settings.title')} />
       <Content className="flex flex-col gap-3">
-        <Card>
-          <div className="text-sm text-muted">{t('subscription.currentPlan')}</div>
-          <strong>{t('subscription.freePlan')}</strong>
-          <p className="text-sm text-muted">{t('web.freePlanNote')}</p>
-        </Card>
         <Card className="flex flex-col gap-2">
           <strong>{t('web.reminders')}</strong>
           {!reminders.length ? <p className="text-muted">{t('web.noReminders')}</p> : reminders.map((reminder) => (
