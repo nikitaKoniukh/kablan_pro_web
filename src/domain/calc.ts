@@ -1,0 +1,121 @@
+import type { Expense, Invoice, LaborDetails, Project } from './types'
+
+export function projectExpenses(projectId: string, expenses: Expense[]): Expense[] {
+  return expenses.filter((expense) => expense.projectId === projectId)
+}
+
+export function projectInvoices(projectId: string, invoices: Invoice[]): Invoice[] {
+  return invoices.filter((invoice) => invoice.projectId === projectId)
+}
+
+export function totalExpenses(projectId: string, expenses: Expense[]): number {
+  return projectExpenses(projectId, expenses).reduce((sum, expense) => sum + expense.amount, 0)
+}
+
+export function totalIncome(projectId: string, invoices: Invoice[]): number {
+  return projectInvoices(projectId, invoices)
+    .filter((invoice) => invoice.isPaid)
+    .reduce((sum, invoice) => sum + invoice.amount, 0)
+}
+
+export function balance(projectId: string, expenses: Expense[], invoices: Invoice[]): number {
+  return totalIncome(projectId, invoices) - totalExpenses(projectId, expenses)
+}
+
+export function profitMargin(projectId: string, expenses: Expense[], invoices: Invoice[]): number {
+  const income = totalIncome(projectId, invoices)
+  if (income <= 0) return 0
+  return ((income - totalExpenses(projectId, expenses)) / income) * 100
+}
+
+export function budgetUtilization(project: Project, expenses: Expense[]): number {
+  if (project.budget <= 0) return 0
+  return (totalExpenses(project.id, expenses) / project.budget) * 100
+}
+
+export function remainingBudgetDisplay(project: Project, expenses: Expense[]): number {
+  return Math.max(0, project.budget - totalExpenses(project.id, expenses))
+}
+
+export function remainingBudgetRaw(project: Project, expenses: Expense[]): number {
+  return project.budget - totalExpenses(project.id, expenses)
+}
+
+export function budgetBarColor(utilization: number): string {
+  if (utilization < 50) return '#34C759'
+  if (utilization < 80) return '#FF9500'
+  return '#FF3B30'
+}
+
+export function analyticsBudgetColor(utilization: number): string {
+  if (utilization >= 100) return '#FF3B30'
+  if (utilization >= 80) return '#FF9500'
+  return '#007AFF'
+}
+
+export function isOverdue(invoice: Invoice, now = Date.now()): boolean {
+  return !invoice.isPaid && invoice.dueDate < now
+}
+
+export function invoiceStatus(invoice: Invoice, now = Date.now()): 'paid' | 'overdue' | 'pending' {
+  if (invoice.isPaid) return 'paid'
+  if (isOverdue(invoice, now)) return 'overdue'
+  return 'pending'
+}
+
+export function workerExpenses(workerId: string, expenses: Expense[]): Expense[] {
+  return expenses.filter((expense) => expense.workerId === workerId)
+}
+
+export function workerTotalEarned(workerId: string, expenses: Expense[]): number {
+  return workerExpenses(workerId, expenses).reduce((sum, expense) => sum + expense.amount, 0)
+}
+
+export function workerTotalUnits(workerId: string, expenses: Expense[]): number {
+  return workerExpenses(workerId, expenses).reduce((sum, expense) => sum + (expense.unitsWorked ?? 0), 0)
+}
+
+export function workerDaysWorked(workerId: string, expenses: Expense[]): number {
+  const days = new Set(
+    workerExpenses(workerId, expenses).map((expense) => {
+      const date = new Date(expense.date)
+      return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+    }),
+  )
+  return days.size
+}
+
+export function effectiveRate(worker: LaborDetails, type: LaborDetails['laborType']): number | null {
+  if (type === 'HOURLY') return worker.hourlyRate ?? (worker.laborType === 'HOURLY' ? worker.contractPrice : null)
+  if (type === 'DAILY') return worker.dailyRate ?? (worker.laborType === 'DAILY' ? worker.contractPrice : null)
+  return worker.contractPrice
+}
+
+export function supportsHourly(worker: LaborDetails): boolean {
+  return worker.hourlyRate != null || worker.laborType === 'HOURLY'
+}
+
+export function supportsDaily(worker: LaborDetails): boolean {
+  return worker.dailyRate != null || worker.laborType === 'DAILY'
+}
+
+export function formatMoney(amount: number, currency: string, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount)
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`
+  }
+}
+
+export function parseCurrencyInput(raw: string): number | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const normalized = trimmed.replace(/[^\d,.-]/g, '').replace(',', '.')
+  const value = Number(normalized)
+  return Number.isFinite(value) ? value : null
+}
+
+export function sanitizeForeignKey(id: string | null | undefined, existing: Set<string>): string | null {
+  if (!id) return null
+  return existing.has(id) ? id : null
+}
