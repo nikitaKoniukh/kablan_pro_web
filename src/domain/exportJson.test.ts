@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { buildJsonExport, exportFileName } from './exportJson'
+import { generateProjectExportText } from './projectExport'
+import type { AppData, Preferences } from './types'
+
+const prefs: Preferences = {
+  languageCode: 'he',
+  currencyCode: 'ILS',
+  invoiceRemindersEnabled: false,
+  overdueAlertsEnabled: false,
+  budgetWarningsEnabled: false,
+  hasSeenOnboarding: true,
+}
+
+const data: AppData = {
+  projects: [{ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', name: 'Site', clientName: 'Dana', budget: 100, createdDate: 0, endDate: null, isActive: true, notes: '', lastModified: 1 }],
+  expenses: [],
+  invoices: [],
+  clients: [],
+  workers: [],
+}
+
+describe('export', () => {
+  it('uses the iOS JSON file name and computed project totals', () => {
+    expect(exportFileName(new Date('2026-12-21T10:00:00Z'))).toBe('contractor-cashflow-2026-12-21.json')
+    const json = JSON.parse(buildJsonExport(data, prefs, new Date('2026-12-21T10:00:00Z')))
+    expect(json.projects[0].totalExpenses).toBe(0)
+    expect(json.projects[0].id).toBe('AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA')
+    expect(json.preferences.currencyCode).toBe('ILS')
+  })
+
+  it('builds the iOS project text report', () => {
+    const text = generateProjectExportText({
+      project: data.projects[0],
+      expenses: [],
+      invoices: [],
+      includeExpenses: true,
+      includeInvoices: true,
+      formatMoney: (amount) => `₪${amount}`,
+      formatDate: () => '21 Dec 2026',
+      formatDateTime: () => '21 December 2026 at 12:00',
+      now: 0,
+    })
+    expect(text).toContain('PROJECT: Site')
+    expect(text).toContain('FINANCIAL SUMMARY')
+  })
+})
