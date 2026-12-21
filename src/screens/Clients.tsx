@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { Confirm, EmptyState, Field, Sheet } from '../ui/components'
+import { AddButton, Confirm, EmptyState, Field, PageHeader, SaveButton, SearchBox, Sheet } from '../ui/components'
 import { newId } from '../domain/enums'
 import { deleteClientDoc, renameClientLinks, saveClient } from '../data/repo'
 import type { Client } from '../domain/types'
+import { ChevronIcon } from '../ui/icons'
+import { Initials } from '../ui/visuals'
 
 export function ClientsScreen() {
   const { t } = useTranslation()
@@ -23,20 +25,22 @@ export function ClientsScreen() {
   }
 
   return (
-    <div>
-      <div className="topbar">
-        <h1>{t('client.title')}</h1>
-        <button className="icon-btn" onClick={() => setCreating(true)}>+</button>
-      </div>
+    <div className="screen">
+      <PageHeader title={t('client.title')} />
       <div className="content">
-        <input className="search" placeholder={t('Search by name, email, or phone')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="toolbar">
+          <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name, email, or phone')} />
+          <AddButton label={t('client.add')} onClick={() => setCreating(true)} />
+        </div>
         {!store.data.clients.length ? <EmptyState title={t('client.empty')} action={t('client.add')} onAction={() => setCreating(true)} /> : null}
-        {clients.map((client) => (
-          <button key={client.id} className="list-row" onClick={() => store.push(`client:${client.id}`)}>
-            <strong>{client.name}</strong>
-            <span className="muted">{client.phone ?? client.email ?? ''}</span>
-          </button>
-        ))}
+        <div className="list">
+          {clients.map((client) => (
+            <button key={client.id} className="list-row" type="button" onClick={() => store.push(`client:${client.id}`)}>
+              <span className="client-cell"><Initials name={client.name} /><strong>{client.name}</strong></span>
+              <span className="muted">{client.phone ?? client.email ?? ''}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {creating ? <ClientForm onClose={() => setCreating(false)} /> : null}
     </div>
@@ -49,19 +53,20 @@ function ClientDetail({ client }: { client: Client }) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   return (
-    <div>
+    <div className="screen">
       <div className="topbar">
-        <button className="text-btn" onClick={store.pop}>{t('action.done')}</button>
+        <button className="text-btn back-btn" type="button" onClick={store.pop}><ChevronIcon className="chevron-prev" />{t('action.done')}</button>
         <h1>{client.name}</h1>
-        <button className="text-btn" onClick={() => setEditing(true)}>{t('action.edit')}</button>
+        <button className="text-btn" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</button>
       </div>
       <div className="content">
         <div className="card stack">
+          <div className="client-cell"><Initials name={client.name} /><strong>{client.name}</strong></div>
           <div>{client.email ?? t('No contact details')}</div>
           <div>{client.phone}</div>
           <div>{client.address}</div>
           <div>{client.notes}</div>
-          <button className="danger-btn" onClick={() => setDeleting(true)}>{t('Delete Client')}</button>
+          <button className="danger-btn" type="button" onClick={() => setDeleting(true)}>{t('Delete Client')}</button>
         </div>
       </div>
       {editing ? <ClientForm client={client} onClose={() => setEditing(false)} /> : null}
@@ -79,13 +84,13 @@ function ClientForm({ client, onClose }: { client?: Client; onClose: () => void 
   const [address, setAddress] = useState(client?.address ?? '')
   const [notes, setNotes] = useState(client?.notes ?? '')
   return (
-    <Sheet title={client ? t('client.editTitle') : t('client.newTitle')} onClose={onClose} actions={<button className="text-btn" disabled={!name.trim()} onClick={() => void save()}>{t('action.save')}</button>}>
+    <Sheet title={client ? t('client.editTitle') : t('client.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!name.trim()} onClick={() => void save()} />}>
       <div className="stack">
         <Field label={t('client.name')}><input className="field" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <input className="field" placeholder={t('client.email')} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="field" placeholder={t('client.phone')} value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <input className="field" placeholder={t('client.address')} value={address} onChange={(e) => setAddress(e.target.value)} />
-        <textarea placeholder={t('client.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Field label={t('client.email')}><input className="field" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label={t('client.phone')}><input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        <Field label={t('client.address')}><input className="field" value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+        <Field label={t('client.notes')}><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
     </Sheet>
   )

@@ -1,16 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toDateInput } from '../domain/enums'
+import { ChevronIcon, PlusIcon, SearchIcon } from './icons'
 
 export function Sheet({ title, onClose, children, actions }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
   const { t } = useTranslation()
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" onClick={(event) => event.stopPropagation()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <header>
-          <button className="text-btn" onClick={onClose}>{t('action.cancel')}</button>
+          <button className="text-btn" type="button" onClick={onClose}>{t('action.cancel')}</button>
           <strong>{title}</strong>
-          <div>{actions}</div>
+          <div className="sheet-actions">{actions}</div>
         </header>
         {children}
       </div>
@@ -22,7 +23,7 @@ export function EmptyState({ title, action, onAction }: { title: string; action?
   return (
     <div className="empty">
       <p>{title}</p>
-      {action && onAction ? <button className="primary-btn" onClick={onAction}>{action}</button> : null}
+      {action && onAction ? <button className="primary-btn" type="button" onClick={onAction}>{action}</button> : null}
     </div>
   )
 }
@@ -31,11 +32,11 @@ export function Confirm({ message, onCancel, onConfirm }: { message: string; onC
   const { t } = useTranslation()
   return (
     <div className="sheet-backdrop" onClick={onCancel}>
-      <div className="sheet" onClick={(event) => event.stopPropagation()}>
+      <div className="sheet confirm-sheet" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <p>{message}</p>
-        <div className="row">
-          <button className="text-btn" onClick={onCancel}>{t('action.cancel')}</button>
-          <button className="danger-btn" onClick={onConfirm}>{t('action.delete')}</button>
+        <div className="row confirm-actions">
+          <button className="text-btn" type="button" onClick={onCancel}>{t('action.cancel')}</button>
+          <button className="danger-btn" type="button" onClick={onConfirm}>{t('action.delete')}</button>
         </div>
       </div>
     </div>
@@ -44,41 +45,170 @@ export function Confirm({ message, onCancel, onConfirm }: { message: string; onC
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="stack">
-      <span className="muted">{label}</span>
+    <label className="field-block">
+      <span className="field-label">{label}</span>
       {children}
     </label>
   )
 }
 
+export function PageHeader({ kicker, title, children }: { kicker?: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="topbar">
+      <div className="title-block">
+        {kicker ? <div className="kicker">{kicker}</div> : null}
+        <h1>{title}</h1>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+  return (
+    <label className="search-wrap">
+      <SearchIcon />
+      <input className="search" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  )
+}
+
+export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="primary-btn" type="button" onClick={onClick}>
+      <PlusIcon />
+      {label}
+    </button>
+  )
+}
+
+export function SaveButton({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
+  return <button className="primary-btn" type="button" disabled={disabled} onClick={onClick}>{label}</button>
+}
+
+function localeTag(language: string): string {
+  if (language === 'he') return 'he-IL'
+  if (language === 'ru') return 'ru-RU'
+  return 'en-US'
+}
+
+function weekStartFor(language: string): number {
+  return language === 'ru' ? 1 : 0
+}
+
+function weekdayLabels(language: string): string[] {
+  const start = weekStartFor(language)
+  if (language === 'he') {
+    const labels = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
+    return [...labels.slice(start), ...labels.slice(0, start)]
+  }
+  const sunday = new Date(2026, 0, 4)
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(sunday)
+    date.setDate(sunday.getDate() + ((index + start) % 7))
+    return date.toLocaleDateString(localeTag(language), { weekday: 'narrow' })
+  })
+}
+
+function monthTitle(cursor: Date, language: string): string {
+  return cursor.toLocaleDateString(localeTag(language), { month: 'long', year: 'numeric' })
+}
+
+function formatDateValue(value: string, language: string): string {
+  if (!value) return ''
+  const [year, month, day] = value.split('-').map(Number)
+  if (!year || !month || !day) return value
+  return new Date(year, month - 1, day).toLocaleDateString(localeTag(language))
+}
+
+function MonthNav({ cursor, onCursor }: { cursor: Date; onCursor: (next: Date) => void }) {
+  const { i18n, t } = useTranslation()
+  const year = cursor.getFullYear()
+  const month = cursor.getMonth()
+  return (
+    <div className="row calendar-nav">
+      <button className="icon-btn" type="button" aria-label={t('onboarding.back')} onClick={() => onCursor(new Date(year, month - 1, 1))}>
+        <ChevronIcon className="chevron-prev" />
+      </button>
+      <strong>{monthTitle(cursor, i18n.language)}</strong>
+      <button className="icon-btn" type="button" aria-label={t('onboarding.next')} onClick={() => onCursor(new Date(year, month + 1, 1))}>
+        <ChevronIcon className="chevron-next" />
+      </button>
+    </div>
+  )
+}
+
+function MonthGrid({ cursor, language, renderDay }: { cursor: Date; language: string; renderDay: (day: string, label: number) => ReactNode }) {
+  const year = cursor.getFullYear()
+  const month = cursor.getMonth()
+  const firstWeekday = new Date(year, month, 1).getDay()
+  const offset = (firstWeekday - weekStartFor(language) + 7) % 7
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  return (
+    <div className="calendar">
+      {weekdayLabels(language).map((label, index) => <div key={`${label}-${index}`} className="dow">{label}</div>)}
+      {Array.from({ length: offset }, (_, index) => <span key={`pad-${index}`} />)}
+      {Array.from({ length: daysInMonth }, (_, index) => {
+        const day = toDateInput(new Date(year, month, index + 1).getTime())
+        return renderDay(day, index + 1)
+      })}
+    </div>
+  )
+}
+
+export function DateField({ value, onChange, allowEmpty = false }: { value: string; onChange: (value: string) => void; allowEmpty?: boolean }) {
+  const { i18n, t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const parsed = value ? value.split('-').map(Number) : []
+  const [cursor, setCursor] = useState(() => {
+    const now = new Date()
+    const year = parsed[0] || now.getFullYear()
+    const month = parsed[1] ? parsed[1] - 1 : now.getMonth()
+    return new Date(year, month, 1)
+  })
+  const display = formatDateValue(value, i18n.language)
+  return (
+    <div className="date-field">
+      <button className={display ? 'date-btn' : 'date-btn placeholder'} type="button" onClick={() => setOpen((current) => !current)}>
+        {display || t('expense.date')}
+      </button>
+      {allowEmpty && value ? <button className="text-btn" type="button" onClick={() => onChange('')}>{t('web.clearDate')}</button> : null}
+      {open ? (
+        <div className="stack">
+          <MonthNav cursor={cursor} onCursor={setCursor} />
+          <MonthGrid
+            cursor={cursor}
+            language={i18n.language}
+            renderDay={(day, label) => (
+              <button key={day} type="button" className={day === value ? 'selected' : ''} onClick={() => { onChange(day); setOpen(false) }}>
+                {label}
+              </button>
+            )}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function MultiDatePicker({ selected, onChange, locale }: { selected: string[]; onChange: (days: string[]) => void; locale: string }) {
-  const { t } = useTranslation()
+  const { i18n, t } = useTranslation()
+  const language = locale.startsWith('he') ? 'he' : locale.startsWith('ru') ? 'ru' : i18n.language
   const [cursor, setCursor] = useState(() => {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
   const selectedSet = useMemo(() => new Set(selected), [selected])
-  const year = cursor.getFullYear()
-  const month = cursor.getMonth()
-  const firstWeekday = new Date(year, month, 1).getDay()
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const weekdayLabels = Array.from({ length: 7 }, (_, index) => new Date(2026, 7, 2 + index).toLocaleDateString(locale, { weekday: 'short' }))
-
   return (
     <div className="stack">
-      <div className="row">
-        <button className="text-btn" type="button" onClick={() => setCursor(new Date(year, month - 1, 1))}>‹</button>
-        <strong>{cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</strong>
-        <button className="text-btn" type="button" onClick={() => setCursor(new Date(year, month + 1, 1))}>›</button>
-      </div>
-      <p className={selected.length ? 'green' : 'orange'}>
+      <MonthNav cursor={cursor} onCursor={setCursor} />
+      <p className={selected.length ? 'green' : 'muted'}>
         {selected.length === 0 ? t('Select one or more days') : selected.length === 1 ? t('web.daySelected') : t('web.daysSelected', { a1: selected.length })}
       </p>
-      <div className="calendar">
-        {weekdayLabels.map((label) => <div key={label} className="dow">{label}</div>)}
-        {Array.from({ length: firstWeekday }, (_, index) => <span key={`pad-${index}`} />)}
-        {Array.from({ length: daysInMonth }, (_, index) => {
-          const day = toDateInput(new Date(year, month, index + 1).getTime())
+      <MonthGrid
+        cursor={cursor}
+        language={language}
+        renderDay={(day, label) => {
           const active = selectedSet.has(day)
           return (
             <button
@@ -87,11 +217,11 @@ export function MultiDatePicker({ selected, onChange, locale }: { selected: stri
               className={active ? 'selected' : ''}
               onClick={() => onChange(active ? selected.filter((item) => item !== day) : [...selected, day].sort())}
             >
-              {index + 1}
+              {label}
             </button>
           )
-        })}
-      </div>
+        }}
+      />
     </div>
   )
 }

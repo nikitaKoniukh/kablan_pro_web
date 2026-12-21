@@ -17,15 +17,20 @@ export function Onboarding() {
   const last = page === PAGES.length - 1
   return (
     <div className="onboarding">
-      <button className="text-btn" onClick={() => setPrefs({ hasSeenOnboarding: true })}>{t('onboarding.skip')}</button>
-      <h1>{t(PAGES[page][0])}</h1>
-      <p>{t(PAGES[page][1])}</p>
-      <p className="muted">{t('onboarding.pageIndicator.label', { a1: page + 1, a2: PAGES.length })}</p>
-      <div className="row">
-        <button className="text-btn" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('onboarding.back')}</button>
-        <button className="primary-btn" onClick={() => last ? setPrefs({ hasSeenOnboarding: true }) : setPage(page + 1)}>
-          {last ? t('onboarding.getStarted') : t('onboarding.next')}
-        </button>
+      <div className="onboarding-card stack">
+        <button className="text-btn" type="button" onClick={() => setPrefs({ hasSeenOnboarding: true })}>{t('onboarding.skip')}</button>
+        <h1>{t(PAGES[page][0])}</h1>
+        <p>{t(PAGES[page][1])}</p>
+        <div className="step-dots" aria-hidden="true">
+          {PAGES.map((item, index) => <span key={item[0]} className={index === page ? 'active' : ''} />)}
+        </div>
+        <p className="muted">{t('onboarding.pageIndicator.label', { a1: page + 1, a2: PAGES.length })}</p>
+        <div className="row">
+          <button className="text-btn" type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('onboarding.back')}</button>
+          <button className="primary-btn" type="button" onClick={() => last ? setPrefs({ hasSeenOnboarding: true }) : setPage(page + 1)}>
+            {last ? t('onboarding.getStarted') : t('onboarding.next')}
+          </button>
+        </div>
       </div>
     </div>
   )
