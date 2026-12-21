@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { AddButton, Confirm, DateField, EmptyState, Field, MultiDatePicker, PageHeader, SaveButton, SearchBox, Sheet } from '../ui/components'
+import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, MultiDatePicker, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { EXPENSE_CATEGORIES, categoryLabelKey, endOfDay, fromDateInput, newId, startOfDay, toDateInput, usesQuantity } from '../domain/enums'
 import { effectiveRate, supportsDaily, supportsHourly } from '../domain/calc'
 import { deleteExpenseDoc, saveExpense, uploadReceipt } from '../data/repo'
 import { scanFile } from '../data/ocr'
 import { guessCategoryFromDescription } from '../domain/ocrParser'
 import type { Expense, ExpenseCategory, LaborType } from '../domain/types'
-import { ChevronIcon, FilterIcon, ScanIcon } from '../ui/icons'
+import { Filter, ScanLine } from 'lucide-react'
+import { Button, Card, Input, Money, Select, Textarea } from '../ui/primitives'
 import { ReceiptThumb } from '../ui/visuals'
 
 export function ExpensesScreen() {
@@ -48,63 +49,60 @@ export function ExpensesScreen() {
   }
 
   return (
-    <div className="screen">
+    <Screen>
       <PageHeader kicker={t('web.expenseDiary')} title={t('expense.title')} />
-      <div className="content">
-        <div className="toolbar-actions">
+      <Content>
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
           <AddButton label={t('expense.add')} onClick={() => setCreating(true)} />
-          <button className="ghost-btn" type="button" onClick={() => setScanning(true)}><ScanIcon />{t('scan.title')}</button>
-          <button className="ghost-btn" type="button" onClick={() => setFilters(true)}><FilterIcon />{t('Filters')}</button>
+          <Button variant="secondary" type="button" onClick={() => setScanning(true)}><ScanLine className="h-4 w-4" />{t('scan.title')}</Button>
+          <Button variant="secondary" type="button" onClick={() => setFilters(true)}><Filter className="h-4 w-4" />{t('Filters')}</Button>
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder={t('Search expenses')} />
-        <div className="chips">
-          <button type="button" className={!category ? 'active' : ''} onClick={() => setCategory('')}>{t('All')}</button>
+        <div className="my-3 flex flex-wrap gap-2">
+          <button type="button" className={`rounded-full border px-3 py-1.5 text-sm ${!category ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`} onClick={() => setCategory('')}>{t('All')}</button>
           {EXPENSE_CATEGORIES.map((item) => (
-            <button key={item} type="button" className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>{t(categoryLabelKey(item))}</button>
+            <button key={item} type="button" className={`rounded-full border px-3 py-1.5 text-sm ${category === item ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`} onClick={() => setCategory(item)}>{t(categoryLabelKey(item))}</button>
           ))}
         </div>
         {!store.data.expenses.length ? <EmptyState title={t('expense.empty')} action={t('expense.add')} onAction={() => setCreating(true)} /> : null}
         {store.data.expenses.length > 0 && !filtered.length ? <EmptyState title={t('No matching expenses')} /> : null}
         {groups.map(([day, items]) => (
-          <div key={day} className="day-group">
-            <div className="day-head"><strong>{dayHeader(day, store.locale, t)}</strong><span className="money">{store.money(items.reduce((sum, item) => sum + item.amount, 0))}</span></div>
+          <Card key={day} className="mb-3 overflow-hidden p-0">
+            <div className="flex justify-between gap-3 border-b border-line bg-canvas px-4 py-3"><strong>{dayHeader(day, store.locale, t)}</strong><Money>{store.money(items.reduce((sum, item) => sum + item.amount, 0))}</Money></div>
             {items.map((expense) => {
               const project = store.data.projects.find((item) => item.id === expense.projectId)
               return (
-                <button key={expense.id} className="expense-row" type="button" onClick={() => store.push(`expense:${expense.id}`)}>
-                  <span className="expense-side">
-                    <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
-                    <span className={`cat-${expense.category.toLowerCase()}`}>{t(categoryLabelKey(expense.category))}</span>
+                <button key={expense.id} className="flex w-full items-center gap-3 border-b border-line-soft px-4 py-3 text-start last:border-0" type="button" onClick={() => store.push(`expense:${expense.id}`)}>
+                  <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate">{expense.descriptionText}</strong>
+                    <span className="text-sm text-muted">{project?.name ?? t('expense.none')} · {t(categoryLabelKey(expense.category))}</span>
                   </span>
-                  <span className="expense-main">
-                    <strong>{expense.descriptionText}</strong>
-                    <span className="muted">{project?.name ?? t('expense.none')}</span>
-                  </span>
-                  <span className="money">{store.money(expense.amount)}</span>
+                  <Money>{store.money(expense.amount)}</Money>
                 </button>
               )
             })}
-          </div>
+          </Card>
         ))}
-      </div>
+      </Content>
       {creating ? <ExpenseForm onClose={() => setCreating(false)} /> : null}
       {scanning ? <ScanFlow onClose={() => setScanning(false)} /> : null}
       {filters ? (
         <Sheet title={t('Filter Expenses')} onClose={() => setFilters(false)}>
-          <div className="stack">
+          <div className="flex flex-col gap-3">
             <Field label={t('expense.category')}>
-              <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory | '')}>
+              <Select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory | '')}>
                 <option value="">{t('All Categories')}</option>
                 {EXPENSE_CATEGORIES.map((item) => <option key={item} value={item}>{t(categoryLabelKey(item))}</option>)}
-              </select>
+              </Select>
             </Field>
             <Field label={t('From')}><DateField value={start} onChange={setStart} allowEmpty /></Field>
             <Field label={t('To')}><DateField value={end} onChange={setEnd} allowEmpty /></Field>
-            <button className="text-btn" type="button" onClick={() => { setCategory(''); setStart(''); setEnd('') }}>{t('Clear All Filters')}</button>
+            <Button variant="ghost" type="button" onClick={() => { setCategory(''); setStart(''); setEnd('') }}>{t('Clear All Filters')}</Button>
           </div>
         </Sheet>
       ) : null}
-    </div>
+    </Screen>
   )
 }
 
@@ -124,27 +122,23 @@ function ExpenseDetail({ expense }: { expense: Expense }) {
   const [deleting, setDeleting] = useState(false)
   const project = store.data.projects.find((item) => item.id === expense.projectId)
   return (
-    <div className="screen">
-      <div className="topbar">
-        <button className="text-btn back-btn" type="button" onClick={store.pop}><ChevronIcon className="chevron-prev" />{t('action.done')}</button>
-        <h1>{t('expense.details')}</h1>
-        <button className="text-btn" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</button>
-      </div>
-      <div className="content">
-        <div className="card stack">
-          <div className="money" style={{ fontSize: 28, fontWeight: 700 }}>{store.money(expense.amount)}</div>
+    <Screen>
+      <BackBar title={t('expense.details')} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
+      <Content>
+        <Card className="flex flex-col gap-3">
+          <Money className="text-3xl font-bold">{store.money(expense.amount)}</Money>
           <div>{expense.descriptionText}</div>
-          <div className={`cat-${expense.category.toLowerCase()}`}>{t(categoryLabelKey(expense.category))}</div>
+          <div>{t(categoryLabelKey(expense.category))}</div>
           <div>{new Date(expense.date).toLocaleDateString(store.locale)}</div>
           <div>{project?.name ?? t('expense.none')}</div>
           {expense.notes ? <div>{expense.notes}</div> : null}
-          {expense.receiptImageUri ? <img className="receipt-full" src={expense.receiptImageUri} alt={t('scan.receiptTitle')} /> : null}
-          <button className="danger-btn" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</button>
-        </div>
-      </div>
+          {expense.receiptImageUri ? <img className="max-h-80 w-full rounded-xl object-contain" src={expense.receiptImageUri} alt={t('scan.receiptTitle')} /> : null}
+          <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
+        </Card>
+      </Content>
       {editing ? <ExpenseForm expense={expense} onClose={() => setEditing(false)} /> : null}
       {deleting ? <Confirm message={t('Are you sure you want to delete this expense?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteExpenseDoc(store.user!.uid, expense); store.pop() }} /> : null}
-    </div>
+    </Screen>
   )
 }
 
@@ -168,16 +162,16 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
 
   return (
     <Sheet title={expense ? t('Edit Expense') : t('expense.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
-      <div className="stack">
+      <div className="flex flex-col gap-3">
         <Field label={t('expense.category')}>
-          <select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
+          <Select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
             {EXPENSE_CATEGORIES.map((item) => <option key={item} value={item}>{t(categoryLabelKey(item))}</option>)}
-          </select>
+          </Select>
         </Field>
         {category === 'LABOR' ? (
           <>
             <Field label={t('labor.selectWorker')}>
-              <select value={workerId} onChange={(e) => {
+              <Select value={workerId} onChange={(e) => {
                 const next = store.data.workers.find((item) => item.id === e.target.value)
                 setWorkerId(e.target.value)
                 if (next) {
@@ -188,19 +182,19 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
               }}>
                 <option value="">{t('labor.selectWorkerPrompt')}</option>
                 {store.data.workers.map((item) => <option key={item.id} value={item.id}>{item.workerName}</option>)}
-              </select>
+              </Select>
             </Field>
             {worker && supportsHourly(worker) && supportsDaily(worker) ? (
               <Field label={t('labor.laborType')}>
-                <select value={laborType} onChange={(e) => setLaborType(e.target.value as LaborType)}>
+                <Select value={laborType} onChange={(e) => setLaborType(e.target.value as LaborType)}>
                   <option value="HOURLY">{t('labor.type.hourly')}</option>
                   <option value="DAILY">{t('labor.type.daily')}</option>
-                </select>
+                </Select>
               </Field>
             ) : null}
             {worker && usesQuantity(laborType) && laborType !== 'DAILY' ? (
               <Field label={t('labor.hoursWorked')}>
-                <input className="field" inputMode="decimal" value={units} onChange={(e) => {
+                <Input inputMode="decimal" value={units} onChange={(e) => {
                   setUnits(e.target.value)
                   const rate = effectiveRate(worker, laborType)
                   if (rate && Number(e.target.value) > 0) setAmount(String(rate * Number(e.target.value)))
@@ -208,18 +202,18 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
               </Field>
             ) : null}
             {multiDay ? <Field label={t('Select one or more days')}><MultiDatePicker selected={days} onChange={setDays} locale={store.locale} /></Field> : null}
-            <Field label={t('expense.notesOptional')}><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+            <Field label={t('expense.notesOptional')}><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
           </>
         ) : (
-          <Field label={t('expense.description')}><input className="field" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+          <Field label={t('expense.description')}><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         )}
-        <Field label={t('expense.amount')}><input className="field" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label={t('expense.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         {!multiDay ? <Field label={t('expense.date')}><DateField value={date} onChange={setDate} /></Field> : null}
         <Field label={t('expense.projectOptional')}>
-          <select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)}>
+          <Select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)}>
             <option value="">{t('expense.none')}</option>
             {store.data.projects.filter((item) => item.isActive || item.id === selectedProject).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          </Select>
         </Field>
       </div>
     </Sheet>
@@ -259,7 +253,7 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
   }
 }
 
-function ScanFlow({ onClose }: { onClose: () => void }) {
+export function ScanFlow({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
   const [busy, setBusy] = useState(false)
@@ -268,30 +262,30 @@ function ScanFlow({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title={review ? t('scan.reviewTitle') : t('scan.title')} onClose={onClose} actions={review ? <SaveButton label={t('action.save')} onClick={() => void save()} /> : null}>
       {!review ? (
-        <div className="stack">
+        <div className="flex flex-col gap-3">
           <p>{t('scan.importFooter')}</p>
           <Field label={t('web.chooseFile')}>
-            <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => e.target.files?.[0] && void run(e.target.files[0])} />
+            <input className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm file:me-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand" type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => e.target.files?.[0] && void run(e.target.files[0])} />
           </Field>
           {busy ? <p>{t('web.scanWorking')}</p> : null}
         </div>
       ) : (
-        <div className="stack">
+        <div className="flex flex-col gap-3">
           <p>{t('scan.reviewHint')}</p>
-          <img className="receipt-full" src={review.preview} alt="" />
-          <Field label={t('expense.amount')}><input className="field" value={review.amount} onChange={(e) => setReview({ ...review, amount: e.target.value })} /></Field>
-          <Field label={t('expense.description')}><input className="field" value={review.description} onChange={(e) => setReview({ ...review, description: e.target.value })} /></Field>
+          <img className="max-h-80 w-full rounded-xl object-contain" src={review.preview} alt="" />
+          <Field label={t('expense.amount')}><Input value={review.amount} onChange={(e) => setReview({ ...review, amount: e.target.value })} /></Field>
+          <Field label={t('expense.description')}><Input value={review.description} onChange={(e) => setReview({ ...review, description: e.target.value })} /></Field>
           <Field label={t('expense.date')}><DateField value={review.date} onChange={(date) => setReview({ ...review, date })} /></Field>
           <Field label={t('expense.category')}>
-            <select value={review.category} onChange={(e) => setReview({ ...review, category: e.target.value as ExpenseCategory })}>
+            <Select value={review.category} onChange={(e) => setReview({ ...review, category: e.target.value as ExpenseCategory })}>
               {EXPENSE_CATEGORIES.map((item) => <option key={item} value={item}>{t(categoryLabelKey(item))}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field label={t('expense.projectOptional')}>
-            <select value={review.projectId} onChange={(e) => setReview({ ...review, projectId: e.target.value })}>
+            <Select value={review.projectId} onChange={(e) => setReview({ ...review, projectId: e.target.value })}>
               <option value="">{t('expense.none')}</option>
               {store.data.projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+            </Select>
           </Field>
         </div>
       )}

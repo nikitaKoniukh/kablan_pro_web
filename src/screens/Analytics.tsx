@@ -4,8 +4,10 @@ import { useStore } from '../state/store'
 import { buildAnalytics } from '../domain/analytics'
 import { categoryLabelKey } from '../domain/enums'
 import type { AnalyticsPeriod } from '../domain/types'
-import { PageHeader } from '../ui/components'
-import { utilColor } from '../ui/visuals'
+import { Content, PageHeader, Screen } from '../ui/components'
+import { IncomeExpenseChart, Sparkline } from '../ui/charts'
+import { Card, Money, ProgressBar } from '../ui/primitives'
+import { Initials, ProjectCover, utilColor } from '../ui/visuals'
 
 const PERIODS: AnalyticsPeriod[] = ['7D', '30D', '90D', '1Y', 'All']
 
@@ -19,96 +21,89 @@ function periodLabel(period: AnalyticsPeriod, t: (key: string) => string): strin
 export function AnalyticsScreen() {
   const { t } = useTranslation()
   const store = useStore()
-  const [period, setPeriod] = useState<AnalyticsPeriod>('30D')
+  const [period, setPeriod] = useState<AnalyticsPeriod>('1Y')
   const stats = useMemo(() => buildAnalytics(period, store.data.projects, store.data.expenses, store.data.invoices), [period, store.data])
-  const maxTrend = Math.max(1, ...stats.monthlyTrend.flatMap((point) => [point.income, point.expenses]))
   const maxStatus = Math.max(1, stats.totalIncome, stats.pendingIncome, stats.overdueAmount)
 
   return (
-    <div className="screen">
+    <Screen>
       <PageHeader kicker={periodLabel(period, t)} title={t('analytics.title')} />
-      <div className="content">
-        <div className="chips">
-          {PERIODS.map((item) => <button key={item} type="button" className={period === item ? 'active' : ''} onClick={() => setPeriod(item)}>{periodLabel(item, t)}</button>)}
-        </div>
-        <div className="kpi-row">
-          <div className="kpi-card"><div className="label">{t('analytics.netBalance')}</div><div className={`value money ${stats.netBalance >= 0 ? 'green' : 'red'}`}>{store.money(stats.netBalance)}</div></div>
-          <div className="kpi-card"><div className="label">{t('analytics.income')}</div><div className="value money green">{store.money(stats.totalIncome)}</div></div>
-          <div className="kpi-card"><div className="label">{t('analytics.expenses')}</div><div className="value money red">{store.money(stats.totalExpenses)}</div></div>
-          <div className="kpi-card"><div className="label">{t('invoice.status.overdue')}</div><div className="value money orange">{store.money(stats.overdueAmount)}</div></div>
-        </div>
-        <div className="analytics-grid">
-          <div className="card">
-            <strong>{t('analytics.invoiceStatus')}</strong>
-            {!stats.totalIncome && !stats.pendingIncome && !stats.overdueAmount ? <p className="muted">{t('analytics.noInvoices')}</p> : (
-              <>
-                <div className="bar-row">
-                  <span>{t('invoice.status.paid')}</span>
-                  <div className="bar"><span style={{ width: `${(stats.totalIncome / maxStatus) * 100}%`, background: 'var(--income)' }} /></div>
-                  <span className="money green">{store.money(stats.totalIncome)}</span>
-                </div>
-                <div className="bar-row">
-                  <span>{t('invoice.status.pending')}</span>
-                  <div className="bar"><span style={{ width: `${(stats.pendingIncome / maxStatus) * 100}%`, background: 'var(--warning)' }} /></div>
-                  <span className="money orange">{store.money(stats.pendingIncome)}</span>
-                </div>
-                <div className="bar-row">
-                  <span>{t('invoice.status.overdue')}</span>
-                  <div className="bar"><span style={{ width: `${(stats.overdueAmount / maxStatus) * 100}%`, background: 'var(--expense)' }} /></div>
-                  <span className="money red">{store.money(stats.overdueAmount)}</span>
-                </div>
-              </>
-            )}
-          </div>
-          <div className="card">
-            <strong>{t('analytics.monthlyTrend')}</strong>
-            {!stats.showMonthlyTrend || !stats.monthlyTrend.length ? <p className="muted">{t('analytics.noTrendData')}</p> : stats.monthlyTrend.map((point) => (
-              <div key={point.label} className="trend-row">
-                <span>{point.label}</span>
-                <div className="trend-bars">
-                  <div className="bar-line">
-                    <span className="money green">{store.money(point.income)}</span>
-                    <div className="bar"><span style={{ width: `${(point.income / maxTrend) * 100}%`, background: 'var(--income)' }} /></div>
-                  </div>
-                  <div className="bar-line">
-                    <span className="money red">{store.money(point.expenses)}</span>
-                    <div className="bar"><span style={{ width: `${(point.expenses / maxTrend) * 100}%`, background: 'var(--expense)' }} /></div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="card">
-            <strong>{t('analytics.expensesByCategory')}</strong>
-            {!stats.categoryTotals.length ? <p className="muted">{t('analytics.noExpenseData')}</p> : stats.categoryTotals.map((item) => (
-              <div key={item.category} className="bar-row">
-                <span className={`cat-${item.category.toLowerCase()}`}>{t(categoryLabelKey(item.category))}</span>
-                <div className="bar"><span style={{ width: `${stats.totalExpenses ? (item.amount / stats.totalExpenses) * 100 : 0}%`, background: 'var(--accent)' }} /></div>
-                <span className="money">{store.money(item.amount)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="card">
-            <strong>{t('analytics.topProjects')}</strong>
-            {!stats.topProjects.length ? <p className="muted">{t('analytics.noProjectData')}</p> : stats.topProjects.map((item, index) => (
-              <div key={item.project.id} className="row" style={{ marginTop: 10 }}>
-                <span className="client-cell"><span className="rank">{index + 1}</span>{item.project.name}</span>
-                <span className="money green">{store.money(item.income)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="card">
-          <strong>{t('analytics.budgetUtilization')}</strong>
-          {!stats.budgetRows.length ? <p className="muted">{t('analytics.noProjectData')}</p> : stats.budgetRows.map((item) => (
-            <div key={item.project.id} className="bar-row">
-              <span>{item.project.name}</span>
-              <div className="bar"><span style={{ width: `${Math.min(100, item.utilization)}%`, background: utilColor(item.utilization) }} /></div>
-              <span className="money">{item.utilization.toFixed(0)}%</span>
-            </div>
+      <Content>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {PERIODS.map((item) => (
+            <button key={item} type="button" className={`rounded-full border px-3 py-1.5 text-sm ${period === item ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`} onClick={() => setPeriod(item)}>
+              {periodLabel(item, t)}
+            </button>
           ))}
         </div>
-      </div>
+        <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.netBalance')}</div><Money className={`mt-1 block text-xl font-bold ${stats.netBalance >= 0 ? 'text-income' : 'text-expense'}`}>{store.money(stats.netBalance)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.income - point.expenses)} color="#2563EB" /></Card>
+          <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.income')}</div><Money className="mt-1 block text-xl font-bold text-income">{store.money(stats.totalIncome)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.income)} color="#10B981" /></Card>
+          <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.expenses')}</div><Money className="mt-1 block text-xl font-bold text-expense">{store.money(stats.totalExpenses)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.expenses)} color="#EF4444" /></Card>
+          <Card><div className="text-[13px] text-muted">{t('invoice.status.overdue')}</div><Money className="mt-1 block text-xl font-bold text-expense">{store.money(stats.overdueAmount)}</Money></Card>
+        </div>
+        <Card className="mb-3 min-w-0 overflow-hidden">
+          <strong>{t('analytics.incomeVsExpenses')}</strong>
+          {!stats.showMonthlyTrend || !stats.monthlyTrend.length ? <p className="mt-2 text-sm text-muted">{t('analytics.noTrendData')}</p> : (
+            <IncomeExpenseChart data={stats.monthlyTrend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} />
+          )}
+        </Card>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Card>
+            <strong>{t('analytics.invoiceStatus')}</strong>
+            {!stats.totalIncome && !stats.pendingIncome && !stats.overdueAmount ? <p className="mt-2 text-sm text-muted">{t('analytics.noInvoices')}</p> : (
+              <div className="mt-3 flex flex-col gap-3">
+                <StatusRow label={t('invoice.status.paid')} value={store.money(stats.totalIncome)} width={(stats.totalIncome / maxStatus) * 100} color="#10B981" />
+                <StatusRow label={t('invoice.status.pending')} value={store.money(stats.pendingIncome)} width={(stats.pendingIncome / maxStatus) * 100} color="#F59E0B" />
+                <StatusRow label={t('invoice.status.overdue')} value={store.money(stats.overdueAmount)} width={(stats.overdueAmount / maxStatus) * 100} color="#EF4444" />
+              </div>
+            )}
+          </Card>
+          <Card>
+            <strong>{t('analytics.expensesByCategory')}</strong>
+            {!stats.categoryTotals.length ? <p className="mt-2 text-sm text-muted">{t('analytics.noExpenseData')}</p> : stats.categoryTotals.map((item) => (
+              <div key={item.category} className="mt-3">
+                <div className="mb-1 flex justify-between text-sm"><span>{t(categoryLabelKey(item.category))}</span><Money>{store.money(item.amount)}</Money></div>
+                <ProgressBar value={stats.totalExpenses ? (item.amount / stats.totalExpenses) * 100 : 0} />
+              </div>
+            ))}
+          </Card>
+          <Card>
+            <strong>{t('analytics.topProjects')}</strong>
+            {!stats.topProjects.length ? <p className="mt-2 text-sm text-muted">{t('analytics.noProjectData')}</p> : stats.topProjects.map((item, index) => (
+              <div key={item.project.id} className="mt-3 flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand">{index + 1}</span>
+                  <ProjectCover id={item.project.id} title={item.project.name} className="h-8 w-10 rounded-md" />
+                  {item.project.name}
+                </span>
+                <Money className="text-income">{store.money(item.income)}</Money>
+              </div>
+            ))}
+          </Card>
+          <Card>
+            <strong>{t('analytics.budgetUtilization')}</strong>
+            {!stats.budgetRows.length ? <p className="mt-2 text-sm text-muted">{t('analytics.noProjectData')}</p> : stats.budgetRows.map((item) => (
+              <div key={item.project.id} className="mt-3">
+                <div className="mb-1 flex items-center justify-between gap-2 text-sm">
+                  <span className="flex items-center gap-2"><Initials name={item.project.clientName} />{item.project.name}</span>
+                  <span>{item.utilization.toFixed(0)}%</span>
+                </div>
+                <ProgressBar value={item.utilization} color={utilColor(item.utilization)} />
+              </div>
+            ))}
+          </Card>
+        </div>
+      </Content>
+    </Screen>
+  )
+}
+
+function StatusRow({ label, value, width, color }: { label: string; value: string; width: number; color: string }) {
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-sm"><span>{label}</span><Money>{value}</Money></div>
+      <ProgressBar value={width} color={color} />
     </div>
   )
 }

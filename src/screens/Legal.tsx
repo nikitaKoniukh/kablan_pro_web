@@ -179,11 +179,11 @@ function useLegalCopy(): LegalCopy {
 function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
   const { t } = useTranslation()
   return (
-    <article className="legal">
-      <div className="card stack">
+    <article className="mx-auto max-w-3xl px-6 py-10 text-start">
+      <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
         <p><Link to="/">{t('action.done')}</Link></p>
-        <h1>{title}</h1>
-        <p className="muted">{t('web.legalUpdated')}</p>
+        <h1 className="tracking-tight">{title}</h1>
+        <p className="text-muted">{t('web.legalUpdated')}</p>
         {children}
       </div>
     </article>

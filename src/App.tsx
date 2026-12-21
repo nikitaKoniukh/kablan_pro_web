@@ -1,3 +1,15 @@
+import {
+  BarChart3,
+  Bell,
+  Briefcase,
+  FileText,
+  FolderKanban,
+  LayoutDashboard,
+  MoreHorizontal,
+  Settings,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -13,38 +25,32 @@ import { AnalyticsScreen } from './screens/Analytics'
 import { SettingsScreen } from './screens/Settings'
 import { DeleteAccountPage, PrivacyPage, SupportPage, TermsPage } from './screens/Legal'
 import type { AppTab } from './domain/types'
-import {
-  AnalyticsIcon,
-  ClientsIcon,
-  ExpensesIcon,
-  FolderIcon,
-  InvoiceIcon,
-  LaborIcon,
-  MoreIcon,
-  SettingsIcon,
-} from './ui/icons'
+import { Button } from './ui/primitives'
+import { Initials } from './ui/visuals'
+import { cn } from './lib/cn'
 
 const TABS: { id: AppTab; key: string }[] = [
-  { id: 'projects', key: 'tab.projects' },
-  { id: 'expenses', key: 'tab.expenses' },
+  { id: 'projects', key: 'dashboard.title' },
+  { id: 'analytics', key: 'tab.analytics' },
   { id: 'invoices', key: 'tab.invoices' },
+  { id: 'expenses', key: 'tab.expenses' },
   { id: 'labor', key: 'tab.labor' },
   { id: 'clients', key: 'tab.clients' },
-  { id: 'analytics', key: 'tab.analytics' },
   { id: 'settings', key: 'tab.settings' },
 ]
 
-const PRIMARY_TABS: AppTab[] = ['projects', 'expenses', 'invoices', 'labor']
-const MORE_TABS: AppTab[] = ['clients', 'analytics', 'settings']
+const PRIMARY_TABS: AppTab[] = ['projects', 'analytics', 'expenses', 'invoices']
+const MORE_TABS: AppTab[] = ['labor', 'clients', 'settings']
 
-function TabIcon({ id }: { id: AppTab }) {
-  if (id === 'projects') return <FolderIcon />
-  if (id === 'expenses') return <ExpensesIcon />
-  if (id === 'invoices') return <InvoiceIcon />
-  if (id === 'labor') return <LaborIcon />
-  if (id === 'clients') return <ClientsIcon />
-  if (id === 'analytics') return <AnalyticsIcon />
-  return <SettingsIcon />
+function TabIcon({ id, className }: { id: AppTab; className?: string }) {
+  const props = { className: cn('h-[18px] w-[18px]', className) }
+  if (id === 'projects') return <LayoutDashboard {...props} />
+  if (id === 'expenses') return <Wallet {...props} />
+  if (id === 'invoices') return <FileText {...props} />
+  if (id === 'labor') return <Briefcase {...props} />
+  if (id === 'clients') return <Users {...props} />
+  if (id === 'analytics') return <BarChart3 {...props} />
+  return <Settings {...props} />
 }
 
 export default function App() {
@@ -63,18 +69,15 @@ function AppShell() {
   const store = useStore()
   const { t } = useTranslation()
   const [moreOpen, setMoreOpen] = useState(false)
-  if (!store.authReady) return <div className="auth">{t('web.loading')}</div>
+  if (!store.authReady) {
+    return <div className="grid min-h-dvh place-items-center text-muted">{t('web.loading')}</div>
+  }
   if (!store.user) {
     return (
       <>
         <AuthScreen />
         {store.error ? (
-          <div className="sheet-backdrop" onClick={() => store.setError(null)}>
-            <div className="sheet" onClick={(event) => event.stopPropagation()}>
-              <p>{store.error.includes('auth/unauthorized-domain') ? t('web.authUnauthorizedDomain') : store.error}</p>
-              <button className="primary-btn" onClick={() => store.setError(null)}>{t('general.ok')}</button>
-            </div>
-          </div>
+          <ConfirmLikeError message={store.error.includes('auth/unauthorized-domain') ? t('web.authUnauthorizedDomain') : store.error} onClose={() => store.setError(null)} />
         ) : null}
       </>
     )
@@ -98,48 +101,62 @@ function AppShell() {
   }
 
   const sideNav = (
-    <nav className="sidenav">
-      <div className="brand">
-        <div>
-          <strong>KablanPro</strong>
-          <div className="muted">{t('web.brandTag')}</div>
-        </div>
-        <span className="brand-mark"><FolderIcon /></span>
+    <nav className="sticky top-0 flex h-dvh w-[232px] shrink-0 flex-col overflow-y-auto border-e border-line bg-white px-3 py-5">
+      <div className="mb-5 flex items-center gap-2 px-2">
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-white">
+          <FolderKanban className="h-4 w-4" />
+        </span>
+        <strong className="text-base">KablanPro</strong>
       </div>
       {TABS.map((tab) => (
-        <button key={tab.id} type="button" className={store.tab === tab.id ? 'active' : ''} onClick={() => openTab(tab.id)}>
-          <TabIcon id={tab.id} />
+        <button
+          key={tab.id}
+          type="button"
+          className={cn(
+            'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm text-ink',
+            store.tab === tab.id ? 'bg-brand font-semibold text-white' : 'hover:bg-canvas',
+          )}
+          onClick={() => openTab(tab.id)}
+        >
+          <TabIcon id={tab.id} className={store.tab === tab.id ? 'text-white' : 'text-muted'} />
           {t(tab.key)}
         </button>
       ))}
+      <div className="mt-auto flex items-center gap-2 rounded-xl px-2 py-3">
+        <Initials name={store.user.displayName || store.user.email || 'KP'} className="h-9 w-9" />
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold">{store.user.displayName || store.user.email}</div>
+          <div className="truncate text-xs text-muted">{t('web.account')}</div>
+        </div>
+      </div>
     </nav>
   )
 
   const mobileNav = (
     <>
-      <nav className="tabbar">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white/95 px-1 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
         {PRIMARY_TABS.map((id) => {
           const tab = TABS.find((item) => item.id === id)!
           return (
-            <button key={id} type="button" className={store.tab === id ? 'active' : ''} onClick={() => openTab(id)}>
-              <TabIcon id={id} />
-              {t(tab.key)}
+            <button key={id} type="button" className={cn('flex w-full min-w-0 flex-col items-center gap-1 overflow-hidden px-0.5 py-1 text-[10px] leading-tight text-muted', store.tab === id && 'font-semibold text-brand')} onClick={() => openTab(id)}>
+              <TabIcon id={id} className="h-[22px] w-[22px]" />
+              <span className="w-full text-center">{t(tab.key)}</span>
             </button>
           )
         })}
-        <button type="button" className={MORE_TABS.includes(store.tab) || moreOpen ? 'active' : ''} onClick={() => setMoreOpen((open) => !open)}>
-          <MoreIcon />
-          {t('web.more')}
+        <button type="button" className={cn('flex w-full min-w-0 flex-col items-center gap-1 overflow-hidden px-0.5 py-1 text-[10px] leading-tight text-muted', (MORE_TABS.includes(store.tab) || moreOpen) && 'font-semibold text-brand')} onClick={() => setMoreOpen((open) => !open)}>
+          <MoreHorizontal className="h-[22px] w-[22px]" />
+          <span className="w-full text-center">{t('web.more')}</span>
         </button>
       </nav>
       {moreOpen ? (
         <>
-          <div className="more-backdrop" onClick={() => setMoreOpen(false)} />
-          <div className="more-menu">
+          <div className="fixed inset-0 z-20" onClick={() => setMoreOpen(false)} />
+          <div className="fixed inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 rounded-2xl border border-line bg-white p-2 shadow-xl">
             {MORE_TABS.map((id) => {
               const tab = TABS.find((item) => item.id === id)!
               return (
-                <button key={id} type="button" className={store.tab === id ? 'active' : ''} onClick={() => openTab(id)}>
+                <button key={id} type="button" className={cn('flex w-full items-center gap-2.5 rounded-xl px-3 py-3 text-start text-sm', store.tab === id && 'bg-brand-soft font-semibold text-brand')} onClick={() => openTab(id)}>
                   <TabIcon id={id} />
                   {t(tab.key)}
                 </button>
@@ -152,18 +169,42 @@ function AppShell() {
   )
 
   return (
-    <div className={store.wide ? 'layout-wide' : 'app-shell'}>
+    <div className={cn('min-h-dvh bg-canvas', store.wide && 'flex')}>
       {store.wide ? sideNav : null}
-      <div className="workspace">{screen}</div>
-      {!store.wide ? mobileNav : null}
-      {store.error ? (
-        <div className="sheet-backdrop" onClick={() => store.setError(null)}>
-          <div className="sheet" onClick={(event) => event.stopPropagation()}>
-            <p>{store.error}</p>
-            <button className="primary-btn" onClick={() => store.setError(null)}>{t('general.ok')}</button>
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+        {store.wide ? (
+          <div className="flex items-center justify-end gap-2 px-7 pt-5">
+            <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => openTab('settings')}>
+              <Bell className="h-4 w-4" />
+            </Button>
+            <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm text-muted">
+              {new Intl.DateTimeFormat(store.locale, { month: 'long', year: 'numeric' }).format(Date.now())}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : (
+          <div className="flex items-center justify-between px-5 pt-4">
+            <strong>{t(TABS.find((tab) => tab.id === store.tab)?.key ?? 'dashboard.title')}</strong>
+            <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => openTab('settings')}>
+              <Bell className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+        <div className="min-w-0 flex-1">{screen}</div>
+      </div>
+      {!store.wide ? mobileNav : null}
+      {store.error ? <ConfirmLikeError message={store.error} onClose={() => store.setError(null)} /> : null}
+    </div>
+  )
+}
+
+function ConfirmLikeError({ message, onClose }: { message: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
+        <p>{message}</p>
+        <Button className="mt-4" type="button" onClick={onClose}>{t('general.ok')}</Button>
+      </div>
     </div>
   )
 }

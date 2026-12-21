@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { AddButton, Confirm, EmptyState, Field, PageHeader, SaveButton, SearchBox, Sheet } from '../ui/components'
+import { AddButton, BackBar, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { newId } from '../domain/enums'
 import { deleteClientDoc, renameClientLinks, saveClient } from '../data/repo'
 import type { Client } from '../domain/types'
-import { ChevronIcon } from '../ui/icons'
+import { Button, Card, Input, Textarea } from '../ui/primitives'
 import { Initials } from '../ui/visuals'
 
 export function ClientsScreen() {
@@ -25,25 +25,25 @@ export function ClientsScreen() {
   }
 
   return (
-    <div className="screen">
+    <Screen>
       <PageHeader title={t('client.title')} />
-      <div className="content">
-        <div className="toolbar">
+      <Content>
+        <div className="mb-3 flex items-center gap-3">
           <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name, email, or phone')} />
           <AddButton label={t('client.add')} onClick={() => setCreating(true)} />
         </div>
         {!store.data.clients.length ? <EmptyState title={t('client.empty')} action={t('client.add')} onAction={() => setCreating(true)} /> : null}
-        <div className="list">
+        <div className="flex flex-col gap-2">
           {clients.map((client) => (
-            <button key={client.id} className="list-row" type="button" onClick={() => store.push(`client:${client.id}`)}>
-              <span className="client-cell"><Initials name={client.name} /><strong>{client.name}</strong></span>
-              <span className="muted">{client.phone ?? client.email ?? ''}</span>
+            <button key={client.id} className="flex w-full items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-start" type="button" onClick={() => store.push(`client:${client.id}`)}>
+              <span className="flex items-center gap-2"><Initials name={client.name} /><strong>{client.name}</strong></span>
+              <span className="text-sm text-muted">{client.phone ?? client.email ?? ''}</span>
             </button>
           ))}
         </div>
-      </div>
+      </Content>
       {creating ? <ClientForm onClose={() => setCreating(false)} /> : null}
-    </div>
+    </Screen>
   )
 }
 
@@ -53,25 +53,21 @@ function ClientDetail({ client }: { client: Client }) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   return (
-    <div className="screen">
-      <div className="topbar">
-        <button className="text-btn back-btn" type="button" onClick={store.pop}><ChevronIcon className="chevron-prev" />{t('action.done')}</button>
-        <h1>{client.name}</h1>
-        <button className="text-btn" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</button>
-      </div>
-      <div className="content">
-        <div className="card stack">
-          <div className="client-cell"><Initials name={client.name} /><strong>{client.name}</strong></div>
+    <Screen>
+      <BackBar title={client.name} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
+      <Content>
+        <Card className="flex flex-col gap-3">
+          <div className="flex items-center gap-2"><Initials name={client.name} className="h-10 w-10" /><strong>{client.name}</strong></div>
           <div>{client.email ?? t('No contact details')}</div>
           <div>{client.phone}</div>
           <div>{client.address}</div>
           <div>{client.notes}</div>
-          <button className="danger-btn" type="button" onClick={() => setDeleting(true)}>{t('Delete Client')}</button>
-        </div>
-      </div>
+          <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('Delete Client')}</Button>
+        </Card>
+      </Content>
       {editing ? <ClientForm client={client} onClose={() => setEditing(false)} /> : null}
       {deleting ? <Confirm message={t('Are you sure you want to delete this client?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteClientDoc(store.user!.uid, client.id); store.pop() }} /> : null}
-    </div>
+    </Screen>
   )
 }
 
@@ -85,12 +81,12 @@ function ClientForm({ client, onClose }: { client?: Client; onClose: () => void 
   const [notes, setNotes] = useState(client?.notes ?? '')
   return (
     <Sheet title={client ? t('client.editTitle') : t('client.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!name.trim()} onClick={() => void save()} />}>
-      <div className="stack">
-        <Field label={t('client.name')}><input className="field" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label={t('client.email')}><input className="field" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label={t('client.phone')}><input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-        <Field label={t('client.address')}><input className="field" value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
-        <Field label={t('client.notes')}><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+      <div className="flex flex-col gap-3">
+        <Field label={t('client.name')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={t('client.email')}><Input value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label={t('client.phone')}><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        <Field label={t('client.address')}><Input value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+        <Field label={t('client.notes')}><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
     </Sheet>
   )

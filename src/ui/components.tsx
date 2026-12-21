@@ -1,29 +1,35 @@
+import * as Dialog from '@radix-ui/react-dialog'
+import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toDateInput } from '../domain/enums'
-import { ChevronIcon, PlusIcon, SearchIcon } from './icons'
+import { cn } from '../lib/cn'
+import { Button, Input } from './primitives'
 
 export function Sheet({ title, onClose, children, actions }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
-        <header>
-          <button className="text-btn" type="button" onClick={onClose}>{t('action.cancel')}</button>
-          <strong>{title}</strong>
-          <div className="sheet-actions">{actions}</div>
-        </header>
-        {children}
-      </div>
-    </div>
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-auto rounded-t-2xl border border-line bg-white p-4 shadow-xl md:inset-auto md:left-1/2 md:top-1/2 md:w-[min(520px,calc(100%-32px))] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl">
+          <header className="mb-4 flex items-center justify-between gap-2">
+            <Button variant="ghost" type="button" onClick={onClose}>{t('action.cancel')}</Button>
+            <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+            <div className="flex justify-end">{actions}</div>
+          </header>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
 export function EmptyState({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
-    <div className="empty">
+    <div className="px-4 py-12 text-center text-muted">
       <p>{title}</p>
-      {action && onAction ? <button className="primary-btn" type="button" onClick={onAction}>{action}</button> : null}
+      {action && onAction ? <Button className="mt-4" type="button" onClick={onAction}>{action}</Button> : null}
     </div>
   )
 }
@@ -31,22 +37,26 @@ export function EmptyState({ title, action, onAction }: { title: string; action?
 export function Confirm({ message, onCancel, onConfirm }: { message: string; onCancel: () => void; onConfirm: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="sheet-backdrop" onClick={onCancel}>
-      <div className="sheet confirm-sheet" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-        <p>{message}</p>
-        <div className="row confirm-actions">
-          <button className="text-btn" type="button" onClick={onCancel}>{t('action.cancel')}</button>
-          <button className="danger-btn" type="button" onClick={onConfirm}>{t('action.delete')}</button>
-        </div>
-      </div>
-    </div>
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onCancel() }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(420px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-white p-5 shadow-xl">
+          <Dialog.Title className="sr-only">{t('action.delete')}</Dialog.Title>
+          <p className="text-sm leading-6">{message}</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="ghost" type="button" onClick={onCancel}>{t('action.cancel')}</Button>
+            <Button variant="danger" type="button" onClick={onConfirm}>{t('action.delete')}</Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="field-block">
-      <span className="field-label">{label}</span>
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-medium text-muted">{label}</span>
       {children}
     </label>
   )
@@ -54,10 +64,10 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 export function PageHeader({ kicker, title, children }: { kicker?: string; title: string; children?: ReactNode }) {
   return (
-    <div className="topbar">
-      <div className="title-block">
-        {kicker ? <div className="kicker">{kicker}</div> : null}
-        <h1>{title}</h1>
+    <div className="sticky top-0 z-10 flex items-end justify-between gap-3 bg-canvas/90 px-5 py-4 backdrop-blur md:px-7 md:pt-6">
+      <div className="min-w-0">
+        {kicker ? <div className="mb-0.5 text-[13px] text-muted">{kicker}</div> : null}
+        <h1 className="m-0 text-[28px] font-semibold tracking-tight">{title}</h1>
       </div>
       {children}
     </div>
@@ -66,24 +76,24 @@ export function PageHeader({ kicker, title, children }: { kicker?: string; title
 
 export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
   return (
-    <label className="search-wrap">
-      <SearchIcon />
-      <input className="search" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+    <label className="relative flex min-w-0 flex-1 items-center">
+      <Search className="pointer-events-none absolute start-3 h-4 w-4 text-muted" />
+      <Input className="rounded-full ps-9" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </label>
   )
 }
 
 export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button className="primary-btn" type="button" onClick={onClick}>
-      <PlusIcon />
+    <Button type="button" onClick={onClick}>
+      <Plus className="h-4 w-4" />
       {label}
-    </button>
+    </Button>
   )
 }
 
 export function SaveButton({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
-  return <button className="primary-btn" type="button" disabled={disabled} onClick={onClick}>{label}</button>
+  return <Button type="button" disabled={disabled} onClick={onClick}>{label}</Button>
 }
 
 function localeTag(language: string): string {
@@ -126,14 +136,14 @@ function MonthNav({ cursor, onCursor }: { cursor: Date; onCursor: (next: Date) =
   const year = cursor.getFullYear()
   const month = cursor.getMonth()
   return (
-    <div className="row calendar-nav">
-      <button className="icon-btn" type="button" aria-label={t('onboarding.back')} onClick={() => onCursor(new Date(year, month - 1, 1))}>
-        <ChevronIcon className="chevron-prev" />
-      </button>
+    <div className="mb-1 flex items-center justify-between gap-3">
+      <Button variant="icon" type="button" aria-label={t('onboarding.back')} onClick={() => onCursor(new Date(year, month - 1, 1))}>
+        <ChevronLeft className="chevron-prev h-4 w-4" />
+      </Button>
       <strong>{monthTitle(cursor, i18n.language)}</strong>
-      <button className="icon-btn" type="button" aria-label={t('onboarding.next')} onClick={() => onCursor(new Date(year, month + 1, 1))}>
-        <ChevronIcon className="chevron-next" />
-      </button>
+      <Button variant="icon" type="button" aria-label={t('onboarding.next')} onClick={() => onCursor(new Date(year, month + 1, 1))}>
+        <ChevronRight className="chevron-next h-4 w-4" />
+      </Button>
     </div>
   )
 }
@@ -168,13 +178,13 @@ export function DateField({ value, onChange, allowEmpty = false }: { value: stri
   })
   const display = formatDateValue(value, i18n.language)
   return (
-    <div className="date-field">
-      <button className={display ? 'date-btn' : 'date-btn placeholder'} type="button" onClick={() => setOpen((current) => !current)}>
+    <div className="flex flex-col gap-2">
+      <button className={cn('h-10 w-full rounded-xl border border-line bg-white px-3 text-start text-sm', display ? 'text-ink' : 'text-muted')} type="button" onClick={() => setOpen((current) => !current)}>
         {display || t('expense.date')}
       </button>
-      {allowEmpty && value ? <button className="text-btn" type="button" onClick={() => onChange('')}>{t('web.clearDate')}</button> : null}
+      {allowEmpty && value ? <Button variant="ghost" type="button" onClick={() => onChange('')}>{t('web.clearDate')}</Button> : null}
       {open ? (
-        <div className="stack">
+        <div className="flex flex-col gap-3">
           <MonthNav cursor={cursor} onCursor={setCursor} />
           <MonthGrid
             cursor={cursor}
@@ -200,9 +210,9 @@ export function MultiDatePicker({ selected, onChange, locale }: { selected: stri
   })
   const selectedSet = useMemo(() => new Set(selected), [selected])
   return (
-    <div className="stack">
+    <div className="flex flex-col gap-3">
       <MonthNav cursor={cursor} onCursor={setCursor} />
-      <p className={selected.length ? 'green' : 'muted'}>
+      <p className={selected.length ? 'text-income' : 'text-muted'}>
         {selected.length === 0 ? t('Select one or more days') : selected.length === 1 ? t('web.daySelected') : t('web.daysSelected', { a1: selected.length })}
       </p>
       <MonthGrid
@@ -222,6 +232,28 @@ export function MultiDatePicker({ selected, onChange, locale }: { selected: stri
           )
         }}
       />
+    </div>
+  )
+}
+
+export function Screen({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-full flex-col">{children}</div>
+}
+
+export function Content({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('flex-1 px-5 pb-28 md:px-7 md:pb-8', className)}>{children}</div>
+}
+
+export function BackBar({ title, onBack, action }: { title: string; onBack: () => void; action?: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-canvas/90 px-5 py-4 backdrop-blur md:px-7">
+      <Button variant="ghost" type="button" className="px-0" onClick={onBack}>
+        <ChevronLeft className="chevron-prev h-4 w-4" />
+        {t('action.done')}
+      </Button>
+      <h1 className="m-0 truncate text-lg font-semibold">{title}</h1>
+      <div>{action}</div>
     </div>
   )
 }

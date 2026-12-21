@@ -4,8 +4,8 @@
   "description": "Contractor cash flow for projects, expenses, invoices, and workers.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F2F2F7",
-  "theme_color": "#007AFF",
+  "background_color": "#F7F8FA",
+  "theme_color": "#2563EB",
   "lang": "he",
   "dir": "rtl",
   "icons": [
