@@ -1,17 +1,20 @@
+import { Plus, ScanLine, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { AddButton, Confirm, DateField, EmptyState, Field, PageHeader, SaveButton, SearchBox, Sheet } from '../ui/components'
+import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
 import { balance, budgetUtilization, categoryTotals, invoiceStatus, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
+import { buildAnalytics } from '../domain/analytics'
 import { generateProjectExportText } from '../domain/projectExport'
 import { deleteProjectCascade, ensureClientByName, saveProject } from '../data/repo'
-import { ExpenseForm } from './Expenses'
+import { ExpenseForm, ScanFlow } from './Expenses'
 import { InvoiceForm } from './Invoices'
 import type { Project } from '../domain/types'
 import { categoryLabelKey } from '../domain/enums'
-import { ChevronIcon, PlusIcon } from '../ui/icons'
-import { Initials, ProjectCover, ReceiptThumb, utilColor } from '../ui/visuals'
+import { IncomeExpenseChart, Sparkline } from '../ui/charts'
+import { Badge, Button, Card, Input, Money, ProgressBar, Select, Textarea } from '../ui/primitives'
+import { Initials, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
 
 export function ProjectsScreen() {
   const { t } = useTranslation()
@@ -19,6 +22,8 @@ export function ProjectsScreen() {
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
+  const [addingExpense, setAddingExpense] = useState(false)
+  const [scanning, setScanning] = useState(false)
 
   const projects = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -27,11 +32,14 @@ export function ProjectsScreen() {
       .sort((a, b) => b.createdDate - a.createdDate)
   }, [store.data.projects, query])
 
+  const stats = useMemo(() => buildAnalytics('1Y', store.data.projects, store.data.expenses, store.data.invoices), [store.data])
   const kpis = useMemo(() => {
     const now = new Date()
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
     const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime()
     const totalBalance = store.data.projects.reduce((sum, project) => sum + balance(project.id, store.data.expenses, store.data.invoices), 0)
+      + store.data.invoices.filter((invoice) => invoice.isPaid && !invoice.projectId).reduce((sum, invoice) => sum + invoice.amount, 0)
+      - store.data.expenses.filter((expense) => !expense.projectId).reduce((sum, expense) => sum + expense.amount, 0)
     const monthExpenses = store.data.expenses.filter((expense) => expense.date >= monthStart && expense.date < monthEnd).reduce((sum, expense) => sum + expense.amount, 0)
     const overdue = store.data.invoices.filter((invoice) => invoiceStatus(invoice) === 'overdue').reduce((sum, invoice) => sum + invoice.amount, 0)
     const active = store.data.projects.filter((project) => project.isActive).length
@@ -44,111 +52,140 @@ export function ProjectsScreen() {
   }
 
   const openCreate = () => setCreating(true)
+  const trend = stats.monthlyTrend
+  const sparkBalance = trend.map((point) => point.income - point.expenses)
+  const sparkExpenses = trend.map((point) => point.expenses)
+  const sparkIncome = trend.map((point) => point.income)
+  const sparkActive = trend.map((point) => Math.max(point.income, point.expenses, 1))
+  const displayName = store.user?.displayName?.split(' ')[0] || store.user?.email || ''
 
   return (
-    <div className="screen">
-      <PageHeader kicker={t('dashboard.title')} title={t('project.title')} />
-      <div className="content">
-        <div className="toolbar">
-          <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name or client')} />
-          <AddButton label={t('project.add')} onClick={openCreate} />
+    <Screen>
+      {store.wide ? (
+        <PageHeader kicker={displayName ? `${t('dashboard.title')} · ${displayName}` : t('dashboard.title')} title={t('dashboard.title')} />
+      ) : null}
+      <Content>
+        {!store.wide ? (
+          <div className="mb-4 overflow-hidden rounded-3xl bg-brand p-5 text-white shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="text-sm text-white/80">{t('dashboard.totalBalance')}</div>
+                <Money className="mt-1 block text-3xl font-bold">{store.money(kpis.totalBalance)}</Money>
+              </div>
+              <Sparkline data={sparkBalance} color="#ffffff" />
+            </div>
+          </div>
+        ) : (
+          <div className="mb-4 grid grid-cols-4 gap-3">
+            <KpiCard label={t('dashboard.totalBalance')} value={store.money(kpis.totalBalance)} spark={sparkBalance} color="#2563EB" />
+            <KpiCard label={t('web.monthExpenses')} value={store.money(kpis.monthExpenses)} spark={sparkExpenses} color="#2563EB" />
+            <KpiCard label={t('invoice.status.overdue')} value={store.money(kpis.overdue)} spark={sparkIncome} color="#10B981" />
+            <KpiCard label={t('labor.activeProjects')} value={String(kpis.active)} spark={sparkActive} color="#2563EB" />
+          </div>
+        )}
+
+        {!store.wide ? (
+          <div className="mb-5">
+            <div className="mb-2 text-sm font-semibold">{t('expense.title')}</div>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-3 text-sm font-semibold" onClick={() => setAddingExpense(true)}>
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft text-brand"><Wallet className="h-4 w-4" /></span>
+                {t('expense.add')}
+              </button>
+              <button type="button" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-3 text-sm font-semibold" onClick={() => setScanning(true)}>
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-income-soft text-income"><ScanLine className="h-4 w-4" /></span>
+                {t('scan.title')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {store.wide ? (
+          <Card className="mb-5 min-w-0 overflow-hidden">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <strong>{t('analytics.incomeVsExpenses')}</strong>
+              <div className="flex items-center gap-3 text-xs text-muted">
+                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand" />{t('dashboard.income')}</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-income" />{t('dashboard.expenses')}</span>
+              </div>
+            </div>
+            {trend.length ? (
+              <IncomeExpenseChart data={trend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} />
+            ) : (
+              <p className="text-sm text-muted">{t('analytics.noTrendData')}</p>
+            )}
+          </Card>
+        ) : null}
+
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <strong>{store.wide ? t('labor.activeProjects') : t('project.title')}</strong>
+          <div className="flex items-center gap-2">
+            {store.wide ? <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name or client')} /> : null}
+            <AddButton label={t('project.add')} onClick={openCreate} />
+          </div>
         </div>
-        <div className="kpi-row">
-          <div className="kpi-card"><div className="label">{t('dashboard.totalBalance')}</div><div className={`value money ${kpis.totalBalance >= 0 ? 'green' : 'red'}`}>{store.money(kpis.totalBalance)}</div></div>
-          <div className="kpi-card"><div className="label">{t('web.monthExpenses')}</div><div className="value money red">{store.money(kpis.monthExpenses)}</div></div>
-          <div className="kpi-card"><div className="label">{t('invoice.status.overdue')}</div><div className="value money orange">{store.money(kpis.overdue)}</div></div>
-          <div className="kpi-card"><div className="label">{t('labor.activeProjects')}</div><div className="value">{kpis.active}</div></div>
-        </div>
+        {!store.wide ? <div className="mb-3"><SearchBox value={query} onChange={setQuery} placeholder={t('Search by name or client')} /></div> : null}
+
         {!store.data.projects.length ? (
           <EmptyState title={t('project.empty')} action={t('project.add')} onAction={openCreate} />
         ) : !projects.length ? (
           <EmptyState title={t('project.empty')} />
-        ) : store.wide ? (
-          <div className="table-card">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>{t('project.title')}</th>
-                  <th>{t('project.clientName')}</th>
-                  <th>{t('Spent')}</th>
-                  <th>{t('analytics.income')}</th>
-                  <th>{t('project.balance')}</th>
-                  <th>{t('Budget Utilization')}</th>
-                  <th>{t('Status')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {projects.map((project) => {
-                  const expenses = totalExpenses(project.id, store.data.expenses)
-                  const income = totalIncome(project.id, store.data.invoices)
-                  const net = balance(project.id, store.data.expenses, store.data.invoices)
-                  const util = budgetUtilization(project, store.data.expenses)
-                  return (
-                    <tr key={project.id} onClick={() => store.push(`project:${project.id}`)}>
-                      <td>
-                        <div className="project-cell">
-                          <ProjectCover id={project.id} title={project.name} />
-                          <div className="project-copy">
-                            <strong>{project.name}</strong>
-                            <div className="muted money">{store.money(project.budget)}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="client-cell">
-                          <Initials name={project.clientName} />
-                          <span>{project.clientName}</span>
-                        </div>
-                      </td>
-                      <td className="money red">{store.money(expenses)}</td>
-                      <td className="money green">{store.money(income)}</td>
-                      <td className={`money ${net >= 0 ? 'green' : 'red'}`}>{store.money(net)}</td>
-                      <td>
-                        {project.budget > 0 ? (
-                          <div className="util">
-                            <div className="progress"><span style={{ width: `${Math.min(100, util)}%`, background: utilColor(util) }} /></div>
-                            <span>{Math.round(util)}%</span>
-                          </div>
-                        ) : <span className="muted">—</span>}
-                      </td>
-                      <td><span className={`pill ${project.isActive ? '' : 'pill-idle'}`}>{project.isActive ? t('project.active') : t('Inactive')}</span></td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
         ) : (
-          <div className="list">
-            {projects.map((project) => {
-              const expenses = totalExpenses(project.id, store.data.expenses)
-              const income = totalIncome(project.id, store.data.invoices)
-              const net = balance(project.id, store.data.expenses, store.data.invoices)
-              const util = budgetUtilization(project, store.data.expenses)
-              return (
-                <button key={project.id} className="project-card" type="button" onClick={() => store.push(`project:${project.id}`)}>
-                  <div className="project-card-head">
-                    <ProjectCover id={project.id} title={project.name} />
-                    <div>
-                      <strong>{project.name}</strong>
-                      <div className="client-cell muted"><Initials name={project.clientName} /> {project.clientName}</div>
-                    </div>
-                  </div>
-                  <div className="amounts">
-                    <span className="money red">{store.money(expenses)}</span>
-                    <span className="money green">{store.money(income)}</span>
-                    <span className={`money ${net >= 0 ? 'green' : 'red'}`}>{store.money(net)}</span>
-                  </div>
-                  {project.budget > 0 ? <div className="progress"><span style={{ width: `${Math.min(100, util)}%`, background: utilColor(util) }} /></div> : null}
-                  <span className={`pill ${project.isActive ? '' : 'pill-idle'}`}>{project.isActive ? t('project.active') : t('Inactive')}</span>
-                </button>
-              )
-            })}
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {projects.map((project) => (
+              <ProjectCard key={project.id} project={project} onOpen={() => store.push(`project:${project.id}`)} />
+            ))}
           </div>
         )}
-      </div>
+      </Content>
       {creating ? <ProjectForm onClose={() => setCreating(false)} /> : null}
-    </div>
+      {addingExpense ? <ExpenseForm onClose={() => setAddingExpense(false)} /> : null}
+      {scanning ? <ScanFlow onClose={() => setScanning(false)} /> : null}
+    </Screen>
+  )
+}
+
+function KpiCard({ label, value, spark, color }: { label: string; value: string; spark: number[]; color: string }) {
+  return (
+    <Card className="flex items-end justify-between gap-2">
+      <div>
+        <div className="text-[13px] text-muted">{label}</div>
+        <Money className="mt-1 block text-[22px] font-bold tracking-tight">{value}</Money>
+      </div>
+      <Sparkline data={spark} color={color} />
+    </Card>
+  )
+}
+
+function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void }) {
+  const { t } = useTranslation()
+  const store = useStore()
+  const spent = totalExpenses(project.id, store.data.expenses)
+  const util = budgetUtilization(project, store.data.expenses)
+  return (
+    <button type="button" className="overflow-hidden rounded-2xl border border-line bg-white text-start shadow-[0_1px_2px_rgba(17,24,39,0.04)]" onClick={onOpen}>
+      <ProjectCover id={project.id} title={project.name} className="h-36 w-full" />
+        <div className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <strong className="leading-5">{project.name}</strong>
+          <Badge tone={statusTone(project.isActive, util)}>{project.isActive ? t('project.active') : t('Inactive')}</Badge>
+        </div>
+        <div className="mt-2 flex items-center gap-2 text-sm">
+          <Initials name={project.clientName} />
+          <span>{project.clientName}</span>
+        </div>
+        {project.budget > 0 ? (
+          <div className="mt-3">
+            <div className="mb-1 text-xs text-muted">{t('Budget Utilization')}</div>
+            <div className="mb-1 flex items-center justify-between gap-2 text-sm">
+              <span><Money>{store.money(spent)}</Money> <span className="text-muted">/ <Money>{store.money(project.budget)}</Money></span></span>
+              <span className="font-semibold">{Math.round(util)}%</span>
+            </div>
+            <ProgressBar value={util} color={utilColor(util)} />
+          </div>
+        ) : null}
+      </div>
+    </button>
   )
 }
 
@@ -171,97 +208,94 @@ function ProjectDetail({ project }: { project: Project }) {
   const paidCount = invoices.filter((item) => item.isPaid).length
 
   return (
-    <div className="screen">
-      <div className="topbar">
-        <button className="text-btn back-btn" type="button" onClick={store.pop}><ChevronIcon className="chevron-prev" />{t('action.done')}</button>
-        <h1>{project.name}</h1>
-        <button className="text-btn" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</button>
-      </div>
-      <div className={`content ${store.wide ? 'detail-split' : ''}`}>
-        <div>
-          <div className="card">
-            <div className="project-cell" style={{ marginBottom: 12 }}>
-              <ProjectCover id={project.id} title={project.name} />
+    <Screen>
+      <BackBar title={project.name} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
+      <Content className={store.wide ? 'grid grid-cols-[minmax(280px,380px)_1fr] gap-4' : ''}>
+        <div className="flex flex-col gap-3">
+          <Card>
+            <ProjectCover id={project.id} title={project.name} className="mb-3 h-40 w-full rounded-xl" />
+            <div className="mb-3 flex items-center gap-2">
+              <Initials name={project.clientName} />
               <div>
                 <strong>{project.name}</strong>
-                <div className="client-cell muted"><Initials name={project.clientName} /> {project.clientName}</div>
+                <div className="text-sm text-muted">{project.clientName}</div>
               </div>
             </div>
-            <div className="muted">{t('Net Balance')}</div>
-            <div className={`money ${income - spent >= 0 ? 'green' : 'red'}`} style={{ fontSize: 32, fontWeight: 700 }}>{store.money(income - spent)}</div>
-            <div className="row"><span className="money green">{store.money(income)}</span><span className="money red">{store.money(spent)}</span></div>
-            <div className={spent > project.budget ? 'red' : ''}>{t('Remaining')}: <span className="money">{store.money(remainingBudgetDisplay(project, store.data.expenses))}</span></div>
-          </div>
-          <div className="card stack">
-            {client ? <button className="text-btn" type="button" onClick={() => store.openRoute('clients', `client:${client.id}`)}>{project.clientName}</button> : <div>{project.clientName}</div>}
-            <div>{t('Budget')}: <span className="money">{store.money(project.budget)}</span></div>
+            <div className="text-sm text-muted">{t('Net Balance')}</div>
+            <Money className={`block text-3xl font-bold ${income - spent >= 0 ? 'text-income' : 'text-expense'}`}>{store.money(income - spent)}</Money>
+            <div className="mt-2 flex justify-between">
+              <Money className="text-income">{store.money(income)}</Money>
+              <Money className="text-expense">{store.money(spent)}</Money>
+            </div>
+            <div className={spent > project.budget ? 'text-expense' : ''}>{t('Remaining')}: <Money>{store.money(remainingBudgetDisplay(project, store.data.expenses))}</Money></div>
+          </Card>
+          <Card className="flex flex-col gap-2">
+            {client ? <button className="text-start text-brand" type="button" onClick={() => store.openRoute('clients', `client:${client.id}`)}>{project.clientName}</button> : <div>{project.clientName}</div>}
+            <div>{t('Budget')}: <Money>{store.money(project.budget)}</Money></div>
             <div>{project.isActive ? t('project.active') : t('Inactive')}</div>
-            <div className="muted">{new Date(project.createdDate).toLocaleDateString(store.locale)}</div>
+            <div className="text-muted">{new Date(project.createdDate).toLocaleDateString(store.locale)}</div>
             {project.endDate ? <div>{t('End Date')}: {new Date(project.endDate).toLocaleDateString(store.locale)}</div> : null}
             {project.notes ? <div>{project.notes}</div> : null}
-          </div>
+          </Card>
           {project.budget > 0 ? (
-            <div className="card">
+            <Card>
               <div>{t('Budget Utilization')}</div>
-              <div className="progress" style={{ margin: '8px 0' }}><span style={{ width: `${Math.min(100, util)}%`, background: utilColor(util) }} /></div>
+              <div className="my-2"><ProgressBar value={util} color={utilColor(util)} /></div>
               <div>{t('{{a1}}% of budget', { a1: util.toFixed(1) })}</div>
-            </div>
+            </Card>
           ) : null}
           {categories.length ? (
-            <div className="card">
+            <Card>
               <strong>{t('analytics.expensesByCategory')}</strong>
               {categories.map((item) => (
-                <div key={item.category} className="stack" style={{ marginTop: 8 }}>
-                  <div className="row">
-                    <span className={`cat-${item.category.toLowerCase()}`}>{t(categoryLabelKey(item.category))}</span>
-                    <span className="money">{store.money(item.amount)} ({Math.round((item.amount / categoryTotal) * 100)}%)</span>
+                <div key={item.category} className="mt-2 flex flex-col gap-1">
+                  <div className="flex justify-between text-sm">
+                    <span>{t(categoryLabelKey(item.category))}</span>
+                    <Money>{store.money(item.amount)} ({Math.round((item.amount / categoryTotal) * 100)}%)</Money>
                   </div>
-                  <div className="bar"><span style={{ width: `${categoryTotal ? (item.amount / categoryTotal) * 100 : 0}%`, background: 'var(--accent)' }} /></div>
+                  <ProgressBar value={categoryTotal ? (item.amount / categoryTotal) * 100 : 0} />
                 </div>
               ))}
-            </div>
+            </Card>
           ) : null}
-          <div className="row">
-            <button className="ghost-btn" type="button" onClick={() => setExporting(true)}>{t('Export Project')}</button>
-            <button className="danger-btn" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</button>
+          <div className="flex gap-2">
+            <Button variant="secondary" type="button" onClick={() => setExporting(true)}>{t('Export Project')}</Button>
+            <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
           </div>
         </div>
-        <div>
-          <div className="card">
-            <div className="row">
+        <div className="flex flex-col gap-3">
+          <Card>
+            <div className="mb-2 flex items-center justify-between gap-2">
               <strong>{t('expense.title')}</strong>
-              <span className="money red">{store.money(spent)}</span>
-              <button className="icon-btn" type="button" onClick={() => setAddingExpense(true)}><PlusIcon /></button>
+              <Money className="text-expense">{store.money(spent)}</Money>
+              <Button variant="icon" type="button" onClick={() => setAddingExpense(true)}><Plus className="h-4 w-4" /></Button>
             </div>
-            {!expenses.length ? <button className="text-btn" type="button" onClick={() => setAddingExpense(true)}>{t('Add First Expense')}</button> : null}
+            {!expenses.length ? <button className="text-brand" type="button" onClick={() => setAddingExpense(true)}>{t('Add First Expense')}</button> : null}
             {expenses.map((expense) => (
-              <button key={expense.id} className="expense-row" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
-                <span className="expense-side">
-                  <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
-                  <span className={`cat-${expense.category.toLowerCase()}`}>{t(categoryLabelKey(expense.category))}</span>
-                </span>
-                <span className="expense-main">{expense.descriptionText}</span>
-                <span className="money">{store.money(expense.amount)}</span>
+              <button key={expense.id} className="flex w-full items-center gap-3 border-b border-line-soft py-3 text-start last:border-0" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
+                <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
+                <span className="min-w-0 flex-1 truncate">{expense.descriptionText}</span>
+                <Money>{store.money(expense.amount)}</Money>
               </button>
             ))}
-          </div>
-          <div className="card">
-            <div className="row">
+          </Card>
+          <Card>
+            <div className="mb-2 flex items-center justify-between gap-2">
               <strong>{t('invoice.title')}</strong>
-              <span className="money green">{store.money(income)}</span>
-              <button className="icon-btn" type="button" onClick={() => setAddingInvoice(true)}><PlusIcon /></button>
+              <Money className="text-income">{store.money(income)}</Money>
+              <Button variant="icon" type="button" onClick={() => setAddingInvoice(true)}><Plus className="h-4 w-4" /></Button>
             </div>
-            {!invoices.length ? <button className="text-btn" type="button" onClick={() => setAddingInvoice(true)}>{t('Add First Invoice')}</button> : null}
-            <div className="muted">{t('{{a1}}/{{a2}} paid', { a1: paidCount, a2: invoices.length })}</div>
+            {!invoices.length ? <button className="text-brand" type="button" onClick={() => setAddingInvoice(true)}>{t('Add First Invoice')}</button> : null}
+            <div className="text-sm text-muted">{t('{{a1}}/{{a2}} paid', { a1: paidCount, a2: invoices.length })}</div>
             {invoices.map((invoice) => (
-              <button key={invoice.id} className="list-row" type="button" onClick={() => store.openRoute('invoices', `invoice:${invoice.id}`)}>
-                <span className="client-cell"><Initials name={invoice.clientName} />{invoice.clientName}</span>
-                <span className="money">{store.money(invoice.amount)}</span>
+              <button key={invoice.id} className="mt-2 flex w-full items-center justify-between rounded-xl border border-line px-3 py-3 text-start" type="button" onClick={() => store.openRoute('invoices', `invoice:${invoice.id}`)}>
+                <span className="flex items-center gap-2"><Initials name={invoice.clientName} />{invoice.clientName}</span>
+                <Money>{store.money(invoice.amount)}</Money>
               </button>
             ))}
-          </div>
+          </Card>
         </div>
-      </div>
+      </Content>
       {editing ? <ProjectForm project={project} onClose={() => setEditing(false)} /> : null}
       {addingExpense ? <ExpenseForm projectId={project.id} onClose={() => setAddingExpense(false)} /> : null}
       {addingInvoice ? <InvoiceForm projectId={project.id} onClose={() => setAddingInvoice(false)} /> : null}
@@ -277,7 +311,7 @@ function ProjectDetail({ project }: { project: Project }) {
           }}
         />
       ) : null}
-    </div>
+    </Screen>
   )
 }
 
@@ -303,42 +337,42 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
 
   return (
     <Sheet title={project ? t('Edit Project') : t('project.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
-      <div className="stack">
-        <Field label={t('project.name')}><input className="field" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <div className="flex flex-col gap-3">
+        <Field label={t('project.name')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         {!project && store.data.clients.length ? (
-          <div className="segment">
-            <button type="button" className={!useExisting ? 'active' : ''} onClick={() => setUseExisting(false)}>{t('Enter Name')}</button>
-            <button type="button" className={useExisting ? 'active' : ''} onClick={() => setUseExisting(true)}>{t('Select Existing')}</button>
+          <div className="flex rounded-full bg-line-soft p-1">
+            <button type="button" className={`flex-1 rounded-full px-3 py-2 text-sm ${!useExisting ? 'bg-white font-semibold shadow-sm' : ''}`} onClick={() => setUseExisting(false)}>{t('Enter Name')}</button>
+            <button type="button" className={`flex-1 rounded-full px-3 py-2 text-sm ${useExisting ? 'bg-white font-semibold shadow-sm' : ''}`} onClick={() => setUseExisting(true)}>{t('Select Existing')}</button>
           </div>
         ) : null}
         {useExisting && !project ? (
           <Field label={t('Select a client')}>
-            <select value={clientName} onChange={(e) => setClientName(e.target.value)}>
+            <Select value={clientName} onChange={(e) => setClientName(e.target.value)}>
               <option value="">{t('Select a client')}</option>
               {store.data.clients.map((client) => <option key={client.id} value={client.name}>{client.name}</option>)}
-            </select>
+            </Select>
           </Field>
         ) : (
-          <Field label={t('project.clientName')}><input className="field" value={clientName} onChange={(e) => setClientName(e.target.value)} /></Field>
+          <Field label={t('project.clientName')}><Input value={clientName} onChange={(e) => setClientName(e.target.value)} /></Field>
         )}
-        {duplicate ? <p className="orange">{t('A client with this name already exists. Consider selecting from existing clients.')}</p> : null}
+        {duplicate ? <p className="text-amber-700">{t('A client with this name already exists. Consider selecting from existing clients.')}</p> : null}
         {!project && clientName && !duplicate ? (
           <details>
             <summary>{t('New Client Details (Optional)')}</summary>
-            <div className="stack" style={{ marginTop: 10 }}>
-              <Field label={t('client.email')}><input className="field" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-              <Field label={t('client.phone')}><input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-              <Field label={t('client.address')}><input className="field" value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
-              <Field label={t('client.notes')}><textarea value={clientNotes} onChange={(e) => setClientNotes(e.target.value)} /></Field>
+            <div className="mt-2 flex flex-col gap-3">
+              <Field label={t('client.email')}><Input value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+              <Field label={t('client.phone')}><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+              <Field label={t('client.address')}><Input value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+              <Field label={t('client.notes')}><Textarea value={clientNotes} onChange={(e) => setClientNotes(e.target.value)} /></Field>
             </div>
           </details>
         ) : null}
-        <Field label={t('project.budget')}><input className="field" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
-        {project && budgetValue < spent ? <p className="orange">{t('New budget is less than current expenses ({{a1}})', { a1: store.money(spent) })}</p> : null}
-        <label className="check"><input type="checkbox" checked={hasEnd} onChange={(e) => setHasEnd(e.target.checked)} /> {t('End Date')}</label>
+        <Field label={t('project.budget')}><Input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
+        {project && budgetValue < spent ? <p className="text-amber-700">{t('New budget is less than current expenses ({{a1}})', { a1: store.money(spent) })}</p> : null}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={hasEnd} onChange={(e) => setHasEnd(e.target.checked)} /> {t('End Date')}</label>
         {hasEnd ? <Field label={t('End Date')}><DateField value={endDate} onChange={setEndDate} /></Field> : null}
-        <label className="check"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> {t('Active Project')}</label>
-        <Field label={t('client.notes')}><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> {t('Active Project')}</label>
+        <Field label={t('client.notes')}><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
     </Sheet>
   )
@@ -385,9 +419,9 @@ function ExportSheet({ project, onClose }: { project: Project; onClose: () => vo
   })
   return (
     <Sheet title={t('Export Project')} onClose={onClose} actions={<SaveButton label={t('Share')} onClick={() => void share()} />}>
-      <label className="check"><input type="checkbox" checked={includeExpenses} onChange={(e) => setIncludeExpenses(e.target.checked)} /> {t('Include Expenses')}</label>
-      <label className="check"><input type="checkbox" checked={includeInvoices} onChange={(e) => setIncludeInvoices(e.target.checked)} /> {t('Include Invoices')}</label>
-      <pre className="card" style={{ whiteSpace: 'pre-wrap' }}>{text}</pre>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={includeExpenses} onChange={(e) => setIncludeExpenses(e.target.checked)} /> {t('Include Expenses')}</label>
+      <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={includeInvoices} onChange={(e) => setIncludeInvoices(e.target.checked)} /> {t('Include Invoices')}</label>
+      <pre className="mt-3 whitespace-pre-wrap rounded-2xl border border-line bg-canvas p-3 text-sm">{text}</pre>
     </Sheet>
   )
   async function share() {
