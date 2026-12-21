@@ -16,6 +16,6 @@ npm test
 npm run build
 ```
 
-Default language is Hebrew (RTL). Default currency is ILS. This release is free tier only: 1 project and 2 workers.
+Default language is Hebrew (RTL). Default currency is ILS. Every signed-in user has full access to projects, workers, expenses, invoices, OCR, export, and analytics.
 
 Do not deploy Firebase Hosting unless asked. Do not change Firestore or Storage rules from this repo.

@@ -60,11 +60,13 @@ describe('project calculations', () => {
   })
 })
 
-describe('free tier', () => {
-  it('allows one project and two workers', () => {
+describe('unrestricted access', () => {
+  it('allows creating projects and workers without a count cap', () => {
     expect(canCreateProject(0)).toBe(true)
-    expect(canCreateProject(1)).toBe(false)
-    expect(canCreateWorker(1)).toBe(true)
-    expect(canCreateWorker(2)).toBe(false)
+    expect(canCreateProject(1)).toBe(true)
+    expect(canCreateProject(50)).toBe(true)
+    expect(canCreateWorker(0)).toBe(true)
+    expect(canCreateWorker(2)).toBe(true)
+    expect(canCreateWorker(50)).toBe(true)
   })
 })
