@@ -155,18 +155,20 @@ export function ProjectsScreen() {
               {attention.invoices.slice(0, 3).map((invoice) => {
                 const status = invoiceStatus(invoice)
                 return (
-                  <div key={invoice.id} className="flex items-center gap-3 border-b border-line-soft py-3 last:border-0">
-                    <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-start active:scale-[0.98]" onClick={() => setReviewInvoice(invoice)}>
+                  <div key={invoice.id} className="flex flex-col gap-2 border-b border-line-soft py-3 last:border-0 md:flex-row md:items-center md:gap-3">
+                    <button type="button" className="flex min-w-0 flex-1 items-start gap-2 text-start active:scale-[0.98] md:items-center" onClick={() => setReviewInvoice(invoice)}>
                       <Initials name={invoice.clientName} />
                       <span className="min-w-0">
-                        <strong className="block truncate">{invoice.clientName}</strong>
+                        <strong className="block break-words leading-5">{invoice.clientName}</strong>
                         <span className="text-xs text-muted">{t(`invoice.status.${status}`)}</span>
                       </span>
                     </button>
-                    <Money>{store.money(invoice.amount)}</Money>
-                    <Button size="sm" type="button" onClick={() => {
-                      void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => feedback.showSuccess(t('web.invoicePaid')))
-                    }}>{t('web.markPaid')}</Button>
+                    <div className="flex items-center justify-between gap-3 ps-9 md:justify-end md:ps-0">
+                      <Money>{store.money(invoice.amount)}</Money>
+                      <Button size="sm" type="button" onClick={() => {
+                        void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => feedback.showSuccess(t('web.invoicePaid')))
+                      }}>{t('web.markPaid')}</Button>
+                    </div>
                   </div>
                 )
               })}
