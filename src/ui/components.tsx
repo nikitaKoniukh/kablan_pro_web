@@ -1,22 +1,33 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toDateInput } from '../domain/enums'
 import { cn } from '../lib/cn'
+import { MotionAnim } from './lottie'
+import { useIsMobileSheet } from './motion'
 import { Button, Input } from './primitives'
 
 export function Sheet({ title, onClose, children, actions }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
   const { t } = useTranslation()
+  const mobile = useIsMobileSheet()
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-auto rounded-t-2xl border border-line bg-white p-4 shadow-xl md:inset-auto md:left-1/2 md:top-1/2 md:w-[min(520px,calc(100%-32px))] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px]" />
+        <Dialog.Content
+          className={cn(
+            'fixed z-50 overflow-auto border border-[rgba(15,23,42,0.06)] bg-white shadow-[0_24px_60px_rgba(15,23,42,0.16)]',
+            mobile
+              ? 'sheet-spring inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[28px] p-4 pb-[calc(20px+env(safe-area-inset-bottom))]'
+              : 'panel-slide inset-y-0 end-0 h-dvh w-[min(420px,100%)] rounded-none border-s p-5',
+          )}
+        >
+          {mobile ? <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D9DEE7]" /> : null}
           <header className="mb-4 flex items-center justify-between gap-2">
             <Button variant="ghost" type="button" onClick={onClose}>{t('action.cancel')}</Button>
             <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
-            <div className="flex justify-end">{actions}</div>
+            <div className="flex min-w-16 justify-end">{actions ?? <Button variant="icon" type="button" aria-label={t('action.done')} onClick={onClose}><X className="h-4 w-4" /></Button>}</div>
           </header>
           {children}
         </Dialog.Content>
@@ -27,7 +38,8 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
 
 export function EmptyState({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
-    <div className="px-4 py-12 text-center text-muted">
+    <div className="px-4 py-10 text-center text-muted">
+      <MotionAnim kind="empty" className="mx-auto mb-3 h-28 w-28" />
       <p>{title}</p>
       {action && onAction ? <Button className="mt-4" type="button" onClick={onAction}>{action}</Button> : null}
     </div>
@@ -40,7 +52,7 @@ export function Confirm({ message, onCancel, onConfirm }: { message: string; onC
     <Dialog.Root open onOpenChange={(open) => { if (!open) onCancel() }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(420px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-white p-5 shadow-xl">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(420px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
           <Dialog.Title className="sr-only">{t('action.delete')}</Dialog.Title>
           <p className="text-sm leading-6">{message}</p>
           <div className="mt-4 flex justify-end gap-2">
@@ -241,7 +253,7 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 export function Content({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex-1 px-5 pb-28 md:px-7 md:pb-8', className)}>{children}</div>
+  return <div className={cn('flex-1 px-5 pb-40 md:px-7 md:pb-8', className)}>{children}</div>
 }
 
 export function BackBar({ title, onBack, action }: { title: string; onBack: () => void; action?: ReactNode }) {

@@ -32,7 +32,7 @@ export function Initials({ name, className }: { name: string; className?: string
 export function ReceiptThumb({ src, alt }: { src: string | null | undefined; alt: string }) {
   if (src) return <img className="h-9 w-9 shrink-0 rounded-lg border border-line object-cover" src={src} alt={alt} />
   return (
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-canvas text-muted" aria-hidden="true">
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[rgba(15,23,42,0.06)] bg-canvas text-muted" aria-hidden="true">
       <Receipt className="h-4 w-4" />
     </span>
   )

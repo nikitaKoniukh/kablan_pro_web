@@ -1,33 +1,57 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
-import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, MultiDatePicker, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
+import { AddButton, Confirm, Content, DateField, EmptyState, Field, MultiDatePicker, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { EXPENSE_CATEGORIES, categoryLabelKey, endOfDay, fromDateInput, newId, startOfDay, toDateInput, usesQuantity } from '../domain/enums'
 import { effectiveRate, supportsDaily, supportsHourly } from '../domain/calc'
 import { deleteExpenseDoc, saveExpense, uploadReceipt } from '../data/repo'
 import { scanFile } from '../data/ocr'
 import { guessCategoryFromDescription } from '../domain/ocrParser'
 import type { Expense, ExpenseCategory, LaborType } from '../domain/types'
-import { Filter, ScanLine } from 'lucide-react'
+import { Filter, MoreHorizontal, ScanLine } from 'lucide-react'
 import { Button, Card, Input, Money, Select, Textarea } from '../ui/primitives'
 import { ReceiptThumb } from '../ui/visuals'
+import { SegmentedControl } from '../ui/controls'
+import { SwipeRow } from '../ui/swipe'
+import { useFeedback } from '../ui/feedback'
+import { MotionAnim } from '../ui/lottie'
 
 export function ExpensesScreen() {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const route = store.stack[0]
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<ExpenseCategory | ''>('')
+  const [category, setCategory] = useState<ExpenseCategory | 'ALL'>('ALL')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [creating, setCreating] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [filters, setFilters] = useState(false)
+  const [selected, setSelected] = useState<Expense | null>(null)
+
+  useEffect(() => {
+    if (feedback.createKind === 'expense') {
+      setCreating(true)
+      feedback.consumeCreate()
+    }
+    if (feedback.createKind === 'scan') {
+      setScanning(true)
+      feedback.consumeCreate()
+    }
+  }, [feedback.createKind])
+
+  useEffect(() => {
+    if (route?.startsWith('expense:')) {
+      const expense = store.data.expenses.find((item) => item.id === route.slice(8))
+      if (expense) setSelected(expense)
+    }
+  }, [route, store.data.expenses])
 
   const filtered = useMemo(() => {
     return store.data.expenses.filter((expense) => {
       if (query && !expense.descriptionText.toLowerCase().includes(query.toLowerCase())) return false
-      if (category && expense.category !== category) return false
+      if (category !== 'ALL' && expense.category !== category) return false
       if (start && expense.date < startOfDay(fromDateInput(start))) return false
       if (end && expense.date > endOfDay(fromDateInput(end))) return false
       return true
@@ -43,9 +67,9 @@ export function ExpensesScreen() {
     return [...map.entries()].sort((a, b) => b[0] - a[0])
   }, [filtered])
 
-  if (route?.startsWith('expense:')) {
-    const expense = store.data.expenses.find((item) => item.id === route.slice(8))
-    if (expense) return <ExpenseDetail expense={expense} />
+  const closeSelected = () => {
+    setSelected(null)
+    if (route?.startsWith('expense:')) store.popToRoot()
   }
 
   return (
@@ -53,33 +77,48 @@ export function ExpensesScreen() {
       <PageHeader kicker={t('web.expenseDiary')} title={t('expense.title')} />
       <Content>
         <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-          <AddButton label={t('expense.add')} onClick={() => setCreating(true)} />
-          <Button variant="secondary" type="button" onClick={() => setScanning(true)}><ScanLine className="h-4 w-4" />{t('scan.title')}</Button>
+          {store.wide ? <AddButton label={t('expense.add')} onClick={() => setCreating(true)} /> : null}
+          {store.wide ? <Button variant="secondary" type="button" onClick={() => setScanning(true)}><ScanLine className="h-4 w-4" />{t('scan.title')}</Button> : null}
           <Button variant="secondary" type="button" onClick={() => setFilters(true)}><Filter className="h-4 w-4" />{t('Filters')}</Button>
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder={t('Search expenses')} />
-        <div className="my-3 flex flex-wrap gap-2">
-          <button type="button" className={`rounded-full border px-3 py-1.5 text-sm ${!category ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`} onClick={() => setCategory('')}>{t('All')}</button>
-          {EXPENSE_CATEGORIES.map((item) => (
-            <button key={item} type="button" className={`rounded-full border px-3 py-1.5 text-sm ${category === item ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`} onClick={() => setCategory(item)}>{t(categoryLabelKey(item))}</button>
-          ))}
+        <div className="my-3 overflow-x-auto">
+          <SegmentedControl
+            value={category}
+            onChange={setCategory}
+            options={[{ id: 'ALL', label: t('All') }, ...EXPENSE_CATEGORIES.map((item) => ({ id: item, label: t(categoryLabelKey(item)) }))]}
+          />
         </div>
         {!store.data.expenses.length ? <EmptyState title={t('expense.empty')} action={t('expense.add')} onAction={() => setCreating(true)} /> : null}
         {store.data.expenses.length > 0 && !filtered.length ? <EmptyState title={t('No matching expenses')} /> : null}
         {groups.map(([day, items]) => (
           <Card key={day} className="mb-3 overflow-hidden p-0">
-            <div className="flex justify-between gap-3 border-b border-line bg-canvas px-4 py-3"><strong>{dayHeader(day, store.locale, t)}</strong><Money>{store.money(items.reduce((sum, item) => sum + item.amount, 0))}</Money></div>
+            <div className="flex justify-between gap-3 border-b border-line-soft bg-canvas px-4 py-3"><strong>{dayHeader(day, store.locale, t)}</strong><Money>{store.money(items.reduce((sum, item) => sum + item.amount, 0))}</Money></div>
             {items.map((expense) => {
               const project = store.data.projects.find((item) => item.id === expense.projectId)
               return (
-                <button key={expense.id} className="flex w-full items-center gap-3 border-b border-line-soft px-4 py-3 text-start last:border-0" type="button" onClick={() => store.push(`expense:${expense.id}`)}>
-                  <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
-                  <span className="min-w-0 flex-1">
-                    <strong className="block truncate">{expense.descriptionText}</strong>
-                    <span className="text-sm text-muted">{project?.name ?? t('expense.none')} · {t(categoryLabelKey(expense.category))}</span>
-                  </span>
-                  <Money>{store.money(expense.amount)}</Money>
-                </button>
+                <SwipeRow
+                  key={expense.id}
+                  onOpen={() => setSelected(expense)}
+                  actions={[{
+                    key: 'delete',
+                    label: t('action.delete'),
+                    tone: 'expense',
+                    onClick: () => {
+                      void deleteExpenseDoc(store.user!.uid, expense)
+                      feedback.showUndo(t('web.expenseDeleted'), t('web.undo'), () => { void saveExpense(store.user!.uid, expense) })
+                    },
+                  }]}
+                >
+                  <div className="flex w-full items-center gap-3 border-b border-line-soft px-4 py-3 text-start last:border-0">
+                    <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate">{expense.descriptionText}</strong>
+                      <span className="text-sm text-muted">{project?.name ?? t('expense.none')} · {t(categoryLabelKey(expense.category))}</span>
+                    </span>
+                    <Money>{store.money(expense.amount)}</Money>
+                  </div>
+                </SwipeRow>
               )
             })}
           </Card>
@@ -87,18 +126,19 @@ export function ExpensesScreen() {
       </Content>
       {creating ? <ExpenseForm onClose={() => setCreating(false)} /> : null}
       {scanning ? <ScanFlow onClose={() => setScanning(false)} /> : null}
+      {selected ? <ExpenseSheet expense={selected} onClose={closeSelected} /> : null}
       {filters ? (
         <Sheet title={t('Filter Expenses')} onClose={() => setFilters(false)}>
           <div className="flex flex-col gap-3">
             <Field label={t('expense.category')}>
-              <Select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory | '')}>
+              <Select value={category === 'ALL' ? '' : category} onChange={(e) => setCategory((e.target.value || 'ALL') as ExpenseCategory | 'ALL')}>
                 <option value="">{t('All Categories')}</option>
                 {EXPENSE_CATEGORIES.map((item) => <option key={item} value={item}>{t(categoryLabelKey(item))}</option>)}
               </Select>
             </Field>
             <Field label={t('From')}><DateField value={start} onChange={setStart} allowEmpty /></Field>
             <Field label={t('To')}><DateField value={end} onChange={setEnd} allowEmpty /></Field>
-            <Button variant="ghost" type="button" onClick={() => { setCategory(''); setStart(''); setEnd('') }}>{t('Clear All Filters')}</Button>
+            <Button variant="ghost" type="button" onClick={() => { setCategory('ALL'); setStart(''); setEnd('') }}>{t('Clear All Filters')}</Button>
           </div>
         </Sheet>
       ) : null}
@@ -115,36 +155,49 @@ function dayHeader(day: number, locale: string, t: (key: string) => string): str
   return date.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' })
 }
 
-function ExpenseDetail({ expense }: { expense: Expense }) {
+function ExpenseSheet({ expense, onClose }: { expense: Expense; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [menu, setMenu] = useState(false)
   const project = store.data.projects.find((item) => item.id === expense.projectId)
   return (
-    <Screen>
-      <BackBar title={t('expense.details')} onBack={store.pop} action={<Button variant="ghost" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>} />
-      <Content>
-        <Card className="flex flex-col gap-3">
+    <>
+      <Sheet title={t('expense.details')} onClose={onClose} actions={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>}>
+        <div className="flex flex-col gap-3">
           <Money className="text-3xl font-bold">{store.money(expense.amount)}</Money>
           <div>{expense.descriptionText}</div>
           <div>{t(categoryLabelKey(expense.category))}</div>
           <div>{new Date(expense.date).toLocaleDateString(store.locale)}</div>
           <div>{project?.name ?? t('expense.none')}</div>
           {expense.notes ? <div>{expense.notes}</div> : null}
-          {expense.receiptImageUri ? <img className="max-h-80 w-full rounded-xl object-contain" src={expense.receiptImageUri} alt={t('scan.receiptTitle')} /> : null}
-          <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
-        </Card>
-      </Content>
+          {expense.receiptImageUri ? <img className="max-h-80 w-full rounded-2xl object-contain" src={expense.receiptImageUri} alt={t('scan.receiptTitle')} /> : null}
+          {menu ? (
+            <div className="flex flex-col gap-2">
+              <Button variant="secondary" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>
+              <Button variant="danger" type="button" onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
+            </div>
+          ) : (
+            <Button variant="secondary" type="button" onClick={() => setEditing(true)}>{t('action.edit')}</Button>
+          )}
+        </div>
+      </Sheet>
       {editing ? <ExpenseForm expense={expense} onClose={() => setEditing(false)} /> : null}
-      {deleting ? <Confirm message={t('Are you sure you want to delete this expense?')} onCancel={() => setDeleting(false)} onConfirm={() => { void deleteExpenseDoc(store.user!.uid, expense); store.pop() }} /> : null}
-    </Screen>
+      {deleting ? <Confirm message={t('Are you sure you want to delete this expense?')} onCancel={() => setDeleting(false)} onConfirm={() => {
+        void deleteExpenseDoc(store.user!.uid, expense)
+        feedback.showUndo(t('web.expenseDeleted'), t('web.undo'), () => { void saveExpense(store.user!.uid, expense) })
+        onClose()
+      }} /> : null}
+    </>
   )
 }
 
 export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense; projectId?: string; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const [category, setCategory] = useState<ExpenseCategory>(expense?.category ?? 'MATERIALS')
   const [amount, setAmount] = useState(expense ? String(expense.amount) : '')
   const [description, setDescription] = useState(expense?.descriptionText ?? '')
@@ -246,6 +299,7 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
           lastModified: Date.now(),
         })
       }
+      feedback.showSuccess(t('web.saved'))
       onClose()
     } catch (error) {
       store.setError(error instanceof Error ? error.message : t('general.genericError'))
@@ -256,7 +310,9 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
 export function ScanFlow({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<'upload' | 'scan' | 'draft'>('upload')
   const [review, setReview] = useState<{ amount: string; description: string; date: string; category: ExpenseCategory; projectId: string; preview: string; jpeg: Blob } | null>(null)
 
   return (
@@ -265,14 +321,27 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-3">
           <p>{t('scan.importFooter')}</p>
           <Field label={t('web.chooseFile')}>
-            <input className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm file:me-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand" type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => e.target.files?.[0] && void run(e.target.files[0])} />
+            <input className="w-full rounded-2xl border border-[rgba(15,23,42,0.06)] bg-white px-3 py-2 text-sm file:me-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand" type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => e.target.files?.[0] && void run(e.target.files[0])} />
           </Field>
-          {busy ? <p>{t('web.scanWorking')}</p> : null}
+          {busy ? (
+            <div className="flex flex-col items-center gap-3 py-4">
+              <MotionAnim kind="scan" className="h-36 w-36" />
+              <SegmentedControl
+                value={stage}
+                onChange={() => undefined}
+                options={[
+                  { id: 'upload', label: t('web.scanUploading') },
+                  { id: 'scan', label: t('web.scanScanning') },
+                  { id: 'draft', label: t('web.scanDraft') },
+                ]}
+              />
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
           <p>{t('scan.reviewHint')}</p>
-          <img className="max-h-80 w-full rounded-xl object-contain" src={review.preview} alt="" />
+          <img className="max-h-80 w-full rounded-2xl object-contain" src={review.preview} alt="" />
           <Field label={t('expense.amount')}><Input value={review.amount} onChange={(e) => setReview({ ...review, amount: e.target.value })} /></Field>
           <Field label={t('expense.description')}><Input value={review.description} onChange={(e) => setReview({ ...review, description: e.target.value })} /></Field>
           <Field label={t('expense.date')}><DateField value={review.date} onChange={(date) => setReview({ ...review, date })} /></Field>
@@ -294,8 +363,11 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
 
   async function run(file: File) {
     setBusy(true)
+    setStage('upload')
+    const scanTimer = window.setTimeout(() => setStage('scan'), 400)
     try {
       const result = await scanFile(file)
+      setStage('draft')
       setReview({
         amount: result.data.amount != null ? String(result.data.amount) : '',
         description: result.data.description || 'Scanned expense',
@@ -308,6 +380,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
     } catch {
       store.setError(t('web.scanFailed'))
     } finally {
+      window.clearTimeout(scanTimer)
       setBusy(false)
     }
   }
@@ -321,6 +394,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
         id, category: review.category, amount: Number(review.amount.replace(',', '.')), descriptionText: review.description,
         date: fromDateInput(review.date), projectId: review.projectId || null, workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: url, lastModified: Date.now(),
       })
+      feedback.showSuccess(t('web.saved'))
       onClose()
     } catch (error) {
       store.setError(error instanceof Error ? error.message : t('general.genericError'))
