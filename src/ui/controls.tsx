@@ -15,7 +15,7 @@ export function SegmentedControl<T extends string>({
   scroll?: boolean
 }) {
   return (
-    <div className={cn('flex rounded-full bg-[#EEF1F6] p-1', scroll && 'overflow-x-auto', className)} role="tablist">
+    <div className={cn('flex bg-[#EEF1F6] p-1', scroll ? 'flex-wrap gap-1 rounded-[22px]' : 'rounded-full', className)} role="tablist">
       {options.map((option) => {
         const active = option.id === value
         return (

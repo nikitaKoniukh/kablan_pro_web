@@ -256,7 +256,7 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 export function Content({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex-1 px-5 pb-[calc(8.5rem+env(safe-area-inset-bottom))] md:px-7 md:pb-8', className)}>{children}</div>
+  return <div className={cn('flex-1 px-5 pb-[calc(12rem+env(safe-area-inset-bottom))] md:px-7 md:pb-8', className)}>{children}</div>
 }
 
 export function BackBar({ title, onBack, action }: { title: string; onBack: () => void; action?: ReactNode }) {

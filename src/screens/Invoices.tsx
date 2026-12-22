@@ -101,15 +101,15 @@ export function InvoicesScreen() {
                     },
                   ]}
                 >
-                  <div className="flex w-full items-center justify-between px-4 py-3 text-start">
-                    <div className="flex items-center gap-2">
+                  <div className="flex w-full items-start justify-between gap-3 px-4 py-3 text-start">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                       <Initials name={invoice.clientName} />
-                      <div>
-                        <strong>{invoice.clientName}</strong>
+                      <div className="min-w-0">
+                        <strong className="block break-words">{invoice.clientName}</strong>
                         <div className="text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
                       </div>
                     </div>
-                    <div className="text-end">
+                    <div className="shrink-0 text-end">
                       <Money className="block">{store.money(invoice.amount)}</Money>
                       <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
                     </div>

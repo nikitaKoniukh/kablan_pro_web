@@ -225,7 +225,7 @@ function AppShell() {
   return (
     <div className={cn('min-h-dvh bg-canvas', store.wide && 'flex')}>
       {store.wide ? sideNav : null}
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <div className={cn('flex min-h-dvh min-w-0 flex-1 flex-col', !store.wide && 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]')}>
         {store.wide ? (
           <div className="flex items-center justify-between gap-3 px-7 pt-5">
             <div className="min-w-0 truncate text-sm font-medium text-muted">{store.user.displayName || store.user.email}</div>
