@@ -13,7 +13,7 @@ import { InvoiceForm } from './Invoices'
 import type { Invoice, Project } from '../domain/types'
 import { categoryLabelKey } from '../domain/enums'
 import { IncomeExpenseChart } from '../ui/charts'
-import { Badge, Button, Card, Input, Money, ProgressBar, Select, Textarea } from '../ui/primitives'
+import { Badge, Button, Card, Input, Money, presentMoney, ProgressBar, Select, Textarea } from '../ui/primitives'
 import { Initials, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
 import { PeriodPicker, SegmentedControl, Toggle, TrendPill } from '../ui/controls'
 import { useFeedback } from '../ui/feedback'
@@ -545,7 +545,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
           </details>
         ) : null}
         <Field label={t('project.budget')}><Input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
-        {project && budgetValue < spent ? <p className="text-amber-700">{t('New budget is less than current expenses ({{a1}})', { a1: store.money(spent) })}</p> : null}
+        {project && budgetValue < spent ? <p className="text-amber-700">{t('New budget is less than current expenses ({{a1}})', { a1: presentMoney(store.money(spent)) })}</p> : null}
         <Toggle checked={hasEnd} onChange={setHasEnd} label={t('End Date')} />
         {hasEnd ? <Field label={t('End Date')}><DateField value={endDate} onChange={setEndDate} /></Field> : null}
         <Toggle checked={isActive} onChange={setIsActive} label={t('Active Project')} />
@@ -592,7 +592,7 @@ function ExportSheet({ project, onClose }: { project: Project; onClose: () => vo
     invoices: store.data.invoices,
     includeExpenses,
     includeInvoices,
-    formatMoney: store.money,
+    formatMoney: (amount) => presentMoney(store.money(amount)),
     formatDate: (ms) => new Date(ms).toLocaleDateString(store.locale),
     formatDateTime: (ms) => new Date(ms).toLocaleString(store.locale),
   })

@@ -70,6 +70,14 @@ export function ProgressBar({ value, color = '#2563EB' }: { value: number; color
   )
 }
 
+export function presentMoney(value: string): string {
+  if (!value.includes('₪')) return value
+  const plain = value.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/₪/g, '').replace(/\s+/g, ' ').trim()
+  const negative = plain.startsWith('-') || plain.startsWith('−')
+  const amount = plain.replace(/^[-−]\s*/, '')
+  return `${negative ? '-' : ''}${amount} ₪`
+}
+
 export function Money({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('money', className)}>{children}</span>
+  return <span className={cn('money', className)}>{typeof children === 'string' ? presentMoney(children) : children}</span>
 }

@@ -1,4 +1,5 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { presentMoney } from './primitives'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -77,7 +78,7 @@ export function IncomeExpenseChart({
             width={56}
           />
           <Tooltip
-            formatter={(value, name) => [formatMoney(Number(value ?? 0)), name === 'income' ? incomeLabel : expenseLabel]}
+            formatter={(value, name) => [presentMoney(formatMoney(Number(value ?? 0))), name === 'income' ? incomeLabel : expenseLabel]}
             contentStyle={{ borderRadius: 12, borderColor: '#E5E7EB' }}
           />
           <Area type="monotone" dataKey="income" stroke="#2563EB" fill="url(#incomeFill)" strokeWidth={2.5} isAnimationActive={false} />

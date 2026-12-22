@@ -1,5 +1,6 @@
 import * as Switch from '@radix-ui/react-switch'
 import { cn } from '../lib/cn'
+import { presentMoney } from './primitives'
 
 export function SegmentedControl<T extends string>({
   value,
@@ -74,7 +75,7 @@ export function TrendPill({ label, value, delta, positive }: { label: string; va
   return (
     <div className="min-w-0 flex-1 rounded-2xl bg-white/14 px-3 py-2.5 text-white backdrop-blur-sm">
       <div className="text-[11px] text-white/75">{label}</div>
-      <div className="mt-0.5 truncate text-sm font-semibold tabular-nums">{value}</div>
+      <div className="mt-0.5 truncate text-sm font-semibold tabular-nums">{presentMoney(value)}</div>
       <div dir="ltr" className={cn('mt-1 inline-flex max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', positive ? 'bg-white/18 text-white' : 'bg-black/15 text-white')} style={{ unicodeBidi: 'isolate' }}>
         {delta}
       </div>

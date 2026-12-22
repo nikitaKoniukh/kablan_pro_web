@@ -29,7 +29,7 @@ import { AnalyticsScreen } from './screens/Analytics'
 import { SettingsScreen } from './screens/Settings'
 import { DeleteAccountPage, PrivacyPage, SupportPage, TermsPage } from './screens/Legal'
 import type { AppTab } from './domain/types'
-import { Badge, Button, Money } from './ui/primitives'
+import { Badge, Button, Money, presentMoney } from './ui/primitives'
 import { Initials } from './ui/visuals'
 import { cn } from './lib/cn'
 import { FeedbackProvider, SuccessToast, useFeedback } from './ui/feedback'
@@ -264,7 +264,7 @@ function AppShell() {
 function NotificationsSheet({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
-  const reminders = buildReminders(store.prefs, store.data.projects, store.data.expenses, store.data.invoices, store.money)
+  const reminders = buildReminders(store.prefs, store.data.projects, store.data.expenses, store.data.invoices, (amount) => presentMoney(store.money(amount)))
   const attention = store.data.invoices
     .filter((invoice) => {
       const status = invoiceStatus(invoice)

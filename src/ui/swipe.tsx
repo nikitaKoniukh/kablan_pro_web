@@ -15,7 +15,7 @@ export function SwipeRow({
   const startY = useRef(0)
   const dragging = useRef(false)
   const [offset, setOffset] = useState(0)
-  const actionWidth = Math.max(96, ...actions.map((action) => Math.min(148, 16 + action.label.length * 8)))
+  const actionWidth = Math.max(96, ...actions.map((action) => Math.min(148, 28 + action.label.length * 10)))
   const width = actions.length * actionWidth
 
   const close = () => setOffset(0)
@@ -46,13 +46,23 @@ export function SwipeRow({
     setOffset((current) => (current > width * 0.4 ? width : 0))
   }
 
-  const rtl = isRtl()
   const open = offset > 0
 
   return (
-    <div className="relative isolate overflow-hidden">
+    <div className="group/swipe relative isolate flex overflow-hidden" data-open={open ? '' : undefined}>
       <div
-        className={cn('absolute inset-y-0 end-0 flex', open ? 'visible' : 'invisible')}
+        className="relative z-10 min-w-0 bg-white transition-[width] duration-200 ease-out"
+        style={{ width: `calc(100% - ${offset}px)`, touchAction: 'pan-y' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={close}
+      >
+        {children}
+      </div>
+      <div
+        className={cn('flex shrink-0 overflow-hidden', open ? 'visible' : 'invisible')}
+        style={{ width: offset }}
         aria-hidden={!open}
       >
         {actions.map((action) => (
@@ -60,25 +70,15 @@ export function SwipeRow({
             key={action.key}
             type="button"
             className={cn(
-              'flex min-h-11 items-center justify-center px-2 text-center text-xs font-semibold leading-tight text-white',
+              'flex min-h-11 shrink-0 items-center justify-center px-2 text-center text-xs font-semibold leading-tight whitespace-nowrap text-white',
               action.tone === 'income' ? 'bg-income' : 'bg-expense',
             )}
             style={{ width: actionWidth }}
             onClick={() => { close(); action.onClick() }}
           >
-            <span className="line-clamp-2">{action.label}</span>
+            {action.label}
           </button>
         ))}
-      </div>
-      <div
-        className="relative z-10 bg-white transition-transform duration-200 ease-out"
-        style={{ transform: `translateX(${rtl ? offset : -offset}px)`, touchAction: 'pan-y' }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={close}
-      >
-        {children}
       </div>
     </div>
   )

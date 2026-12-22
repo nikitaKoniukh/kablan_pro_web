@@ -101,7 +101,7 @@ export function InvoicesScreen() {
                     },
                   ]}
                 >
-                  <div className="flex w-full items-start justify-between gap-3 px-4 py-3 text-start">
+                  <div className="flex w-full items-start justify-between gap-3 px-4 py-3 text-start group-data-[open]/swipe:flex-col group-data-[open]/swipe:items-stretch">
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <Initials name={invoice.clientName} />
                       <div className="min-w-0">
@@ -109,7 +109,7 @@ export function InvoicesScreen() {
                         <div className="text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
                       </div>
                     </div>
-                    <div className="shrink-0 text-end">
+                    <div className="shrink-0 text-end group-data-[open]/swipe:flex group-data-[open]/swipe:items-center group-data-[open]/swipe:justify-between group-data-[open]/swipe:gap-2">
                       <Money className="block">{store.money(invoice.amount)}</Money>
                       <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
                     </div>

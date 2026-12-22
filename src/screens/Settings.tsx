@@ -6,7 +6,7 @@ import { buildJsonExport, exportFileName } from '../domain/exportJson'
 import { buildReminders } from '../domain/notificationRules'
 import { Confirm, Content, PageHeader, Screen, Sheet } from '../ui/components'
 import { useState } from 'react'
-import { Button, Card } from '../ui/primitives'
+import { Button, Card, presentMoney } from '../ui/primitives'
 import { Initials } from '../ui/visuals'
 import { SegmentedControl, Toggle } from '../ui/controls'
 
@@ -15,7 +15,7 @@ export function SettingsScreen() {
   const store = useStore()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [currencyOpen, setCurrencyOpen] = useState(false)
-  const reminders = buildReminders(store.prefs, store.data.projects, store.data.expenses, store.data.invoices, store.money)
+  const reminders = buildReminders(store.prefs, store.data.projects, store.data.expenses, store.data.invoices, (amount) => presentMoney(store.money(amount)))
   const currency = CURRENCIES.find((item) => item.code === store.prefs.currencyCode)
 
   return (
