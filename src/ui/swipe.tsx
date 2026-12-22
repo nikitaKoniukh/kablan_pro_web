@@ -15,7 +15,8 @@ export function SwipeRow({
   const startY = useRef(0)
   const dragging = useRef(false)
   const [offset, setOffset] = useState(0)
-  const width = Math.min(168, actions.length * 84)
+  const actionWidth = Math.max(96, ...actions.map((action) => Math.min(148, 16 + action.label.length * 8)))
+  const width = actions.length * actionWidth
 
   const close = () => setOffset(0)
 
@@ -33,9 +34,7 @@ export function SwipeRow({
     if (Math.abs(dx) > 8) dragging.current = true
     const rtl = isRtl()
     const reveal = rtl ? dx : -dx
-    const next = Math.max(0, Math.min(width, reveal + (offset && !dragging.current ? offset : 0)))
     if (dragging.current) setOffset(Math.max(0, Math.min(width, reveal)))
-    else if (offset) setOffset(next)
   }
 
   const onPointerUp = () => {
@@ -48,23 +47,31 @@ export function SwipeRow({
   }
 
   const rtl = isRtl()
+  const open = offset > 0
 
   return (
-    <div className="relative overflow-hidden">
-      <div className={cn('absolute inset-y-0 flex', rtl ? 'start-0' : 'end-0')}>
+    <div className="relative isolate overflow-hidden">
+      <div
+        className={cn('absolute inset-y-0 end-0 flex', open ? 'visible' : 'invisible')}
+        aria-hidden={!open}
+      >
         {actions.map((action) => (
           <button
             key={action.key}
             type="button"
-            className={cn('w-[84px] text-sm font-semibold text-white', action.tone === 'income' ? 'bg-income' : 'bg-expense')}
+            className={cn(
+              'flex min-h-11 items-center justify-center px-2 text-center text-xs font-semibold leading-tight text-white',
+              action.tone === 'income' ? 'bg-income' : 'bg-expense',
+            )}
+            style={{ width: actionWidth }}
             onClick={() => { close(); action.onClick() }}
           >
-            {action.label}
+            <span className="line-clamp-2">{action.label}</span>
           </button>
         ))}
       </div>
       <div
-        className="relative bg-white transition-transform duration-200 ease-out"
+        className="relative z-10 bg-white transition-transform duration-200 ease-out"
         style={{ transform: `translateX(${rtl ? offset : -offset}px)`, touchAction: 'pan-y' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

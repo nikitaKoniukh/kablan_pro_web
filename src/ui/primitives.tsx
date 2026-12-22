@@ -12,7 +12,7 @@ const buttonVariants = cva(
         secondary: 'border border-line bg-white text-ink hover:bg-canvas',
         ghost: 'text-brand hover:bg-brand-soft',
         danger: 'text-expense hover:bg-expense-soft',
-        icon: 'h-10 w-10 rounded-xl border border-line bg-white text-ink hover:bg-canvas',
+        icon: 'h-11 w-11 rounded-xl border border-line bg-white text-ink hover:bg-canvas',
       },
       size: {
         default: 'h-10 px-4',
@@ -32,7 +32,7 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
   const Comp = asChild ? Slot : 'button'
-  return <Comp className={cn(buttonVariants({ variant, size }), variant === 'icon' ? 'h-10 w-10 px-0' : null, className)} {...props} />
+  return <Comp className={cn(buttonVariants({ variant, size }), variant === 'icon' ? 'h-11 w-11 px-0' : null, className)} {...props} />
 }
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

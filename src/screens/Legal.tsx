@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LanguageCode } from '../domain/types'
@@ -177,12 +178,18 @@ function useLegalCopy(): LegalCopy {
 }
 
 function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
-  const { t } = useTranslation()
+  const { i18n, t } = useTranslation()
+  const Icon = i18n.dir() === 'rtl' ? ChevronRight : ChevronLeft
   return (
-    <article className="mx-auto max-w-3xl px-6 py-10 text-start">
+    <article className="legal-copy mx-auto max-w-3xl px-6 py-10 text-start">
       <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
-        <p><Link to="/">{t('action.done')}</Link></p>
-        <h1 className="tracking-tight">{title}</h1>
+        <p>
+          <Link className="inline-flex min-h-11 items-center gap-1 font-semibold" to="/">
+            <Icon className="h-4 w-4" />
+            {t('onboarding.back')}
+          </Link>
+        </p>
+        <h1>{title}</h1>
         <p className="text-muted">{t('web.legalUpdated')}</p>
         {children}
       </div>

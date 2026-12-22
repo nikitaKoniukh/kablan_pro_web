@@ -4,16 +4,19 @@ import { useStore } from '../state/store'
 import { CURRENCIES, LANGUAGES } from '../domain/enums'
 import { buildJsonExport, exportFileName } from '../domain/exportJson'
 import { buildReminders } from '../domain/notificationRules'
-import { Confirm, Content, Field, PageHeader, Screen } from '../ui/components'
+import { Confirm, Content, PageHeader, Screen, Sheet } from '../ui/components'
 import { useState } from 'react'
-import { Button, Card, Select } from '../ui/primitives'
+import { Button, Card } from '../ui/primitives'
 import { Initials } from '../ui/visuals'
+import { SegmentedControl, Toggle } from '../ui/controls'
 
 export function SettingsScreen() {
   const { t } = useTranslation()
   const store = useStore()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [currencyOpen, setCurrencyOpen] = useState(false)
   const reminders = buildReminders(store.prefs, store.data.projects, store.data.expenses, store.data.invoices, store.money)
+  const currency = CURRENCIES.find((item) => item.code === store.prefs.currencyCode)
 
   return (
     <Screen>
@@ -22,7 +25,7 @@ export function SettingsScreen() {
         <Card className="flex flex-col gap-2">
           <strong>{t('web.reminders')}</strong>
           {!reminders.length ? <p className="text-muted">{t('web.noReminders')}</p> : reminders.map((reminder) => (
-            <button key={reminder.id} className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-start" type="button" onClick={() => {
+            <button key={reminder.id} className="min-h-11 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-start" type="button" onClick={() => {
               if (reminder.projectId) store.openRoute('projects', `project:${reminder.projectId}`)
               if (reminder.invoiceId) store.openRoute('invoices', `invoice:${reminder.invoiceId}`)
             }}>
@@ -32,26 +35,24 @@ export function SettingsScreen() {
           ))}
         </Card>
         <Card className="flex flex-col gap-3">
-          <strong>{t('settings.languageSection')}</strong>
-          <Field label={t('settings.language')}>
-            <Select value={store.prefs.languageCode} onChange={(e) => store.setPrefs({ languageCode: e.target.value as typeof store.prefs.languageCode })}>
-              {LANGUAGES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-            </Select>
-          </Field>
+          <strong>{t('settings.language')}</strong>
+          <SegmentedControl
+            value={store.prefs.languageCode}
+            onChange={(languageCode) => store.setPrefs({ languageCode })}
+            options={LANGUAGES.map((item) => ({ id: item.code, label: item.label }))}
+          />
         </Card>
         <Card className="flex flex-col gap-3">
-          <strong>{t('settings.currencySection')}</strong>
-          <Field label={t('settings.currency')}>
-            <Select value={store.prefs.currencyCode} onChange={(e) => store.setPrefs({ currencyCode: e.target.value as typeof store.prefs.currencyCode })}>
-              {CURRENCIES.map((item) => <option key={item.code} value={item.code}>{t(item.labelKey)}</option>)}
-            </Select>
-          </Field>
+          <strong>{t('settings.currency')}</strong>
+          <Button variant="secondary" type="button" className="min-h-11 justify-between" onClick={() => setCurrencyOpen(true)}>
+            {currency ? t(currency.labelKey) : store.prefs.currencyCode}
+          </Button>
         </Card>
         <Card className="flex flex-col gap-2">
           <strong>{t('settings.notifications')}</strong>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={store.prefs.invoiceRemindersEnabled} onChange={(e) => store.setPrefs({ invoiceRemindersEnabled: e.target.checked })} /> {t('settings.notifications.invoiceReminders')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={store.prefs.overdueAlertsEnabled} onChange={(e) => store.setPrefs({ overdueAlertsEnabled: e.target.checked })} /> {t('settings.notifications.overdueAlerts')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={store.prefs.budgetWarningsEnabled} onChange={(e) => store.setPrefs({ budgetWarningsEnabled: e.target.checked })} /> {t('settings.notifications.budgetWarnings')}</label>
+          <Toggle checked={store.prefs.invoiceRemindersEnabled} onChange={(invoiceRemindersEnabled) => store.setPrefs({ invoiceRemindersEnabled })} label={t('settings.notifications.invoiceReminders')} />
+          <Toggle checked={store.prefs.overdueAlertsEnabled} onChange={(overdueAlertsEnabled) => store.setPrefs({ overdueAlertsEnabled })} label={t('settings.notifications.overdueAlerts')} />
+          <Toggle checked={store.prefs.budgetWarningsEnabled} onChange={(budgetWarningsEnabled) => store.setPrefs({ budgetWarningsEnabled })} label={t('settings.notifications.budgetWarnings')} />
           <p className="text-sm text-muted">{t('settings.notificationsFooter')}</p>
         </Card>
         <Card className="flex flex-col gap-2">
@@ -65,15 +66,30 @@ export function SettingsScreen() {
           <Button variant="danger" type="button" onClick={() => setConfirmDelete(true)}>{t('web.deleteAccount')}</Button>
         </Card>
         <Card className="flex flex-col gap-2">
-          <strong>{t('settings.aboutSection')}</strong>
+          <strong>{t('settings.about')}</strong>
           <div>{t('settings.appVersion')}: 1.3.0</div>
-          <a href="https://nikitakoniukh.github.io/KablanProIos" target="_blank" rel="noreferrer">{t('settings.about')}</a>
+          <a href="https://nikitakoniukh.github.io/KablanProIos" target="_blank" rel="noreferrer">KablanPro</a>
           <Link to="/privacy">{t('web.privacy')}</Link>
           <Link to="/terms">{t('web.terms')}</Link>
           <Link to="/support">{t('web.support')}</Link>
-          <Link to="/delete-account">{t('web.deleteAccount')}</Link>
         </Card>
       </Content>
+      {currencyOpen ? (
+        <Sheet title={t('settings.currency')} onClose={() => setCurrencyOpen(false)}>
+          <div className="flex flex-col gap-1">
+            {CURRENCIES.map((item) => (
+              <button
+                key={item.code}
+                type="button"
+                className={`min-h-11 rounded-2xl px-3 py-3 text-start text-sm ${item.code === store.prefs.currencyCode ? 'bg-brand-soft font-semibold text-brand' : ''}`}
+                onClick={() => { store.setPrefs({ currencyCode: item.code }); setCurrencyOpen(false) }}
+              >
+                {t(item.labelKey)}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      ) : null}
       {confirmDelete ? <Confirm message={t('web.deleteAccountConfirm')} onCancel={() => setConfirmDelete(false)} onConfirm={() => void store.deleteAccount().catch((error: Error) => store.setError(error.message))} /> : null}
     </Screen>
   )

@@ -46,10 +46,10 @@ export function LaborScreen() {
         </div>
         <div className="mb-3 flex items-center gap-3">
           <SearchBox value={query} onChange={setQuery} placeholder={t('labor.searchPrompt')} />
-          {store.wide ? <AddButton label={t('labor.add')} onClick={openCreate} /> : null}
+          <AddButton label={t('labor.add')} onClick={openCreate} />
         </div>
         {!store.data.workers.length ? <EmptyState title={t('labor.noLabor')} action={t('labor.add')} onAction={openCreate} /> : null}
-        {store.data.workers.length > 0 && !workers.length ? <EmptyState title={t('labor.noLabor')} /> : null}
+        {store.data.workers.length > 0 && !workers.length ? <EmptyState title={t('labor.noLabor')} action={t('web.clearSearch')} onAction={() => setQuery('')} /> : null}
         <div className="flex flex-col gap-2">
           {workers.map((worker) => (
             <button key={worker.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelected(worker)}>
@@ -89,7 +89,7 @@ function WorkerSheet({ worker, onClose }: { worker: LaborDetails; onClose: () =>
           {worker.contractPrice != null ? <div>{t('labor.contractPrice')}: <Money>{store.money(worker.contractPrice)}</Money></div> : null}
           <div>{t('labor.totalEarned')}: <Money>{store.money(workerTotalEarned(worker.id, store.data.expenses))}</Money></div>
           <div>{t('labor.daysWorked')}: {workerDaysWorked(worker.id, store.data.expenses)}</div>
-          <div>{workerTotalUnits(worker.id, store.data.expenses)}</div>
+          <div>{worker.laborType === 'HOURLY' ? t('labor.hoursWorked') : t('labor.totalDaysWorked')}: {workerTotalUnits(worker.id, store.data.expenses)}</div>
           {worker.notes ? <div>{worker.notes}</div> : null}
           {expenses.map((expense) => (
             <button key={expense.id} className="flex w-full items-center justify-between rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas px-3 py-3 text-start" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
@@ -121,7 +121,7 @@ function WorkerForm({ worker, onClose }: { worker?: LaborDetails; onClose: () =>
   const [contract, setContract] = useState(worker?.contractPrice != null ? String(worker.contractPrice) : '')
   const [notes, setNotes] = useState(worker?.notes ?? '')
   return (
-    <Sheet title={worker ? t('labor.editTitle') : t('labor.addTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!name.trim()} onClick={() => void save()} />}>
+    <Sheet title={worker ? t('labor.editTitle') : t('labor.addTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!name.trim()} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
         <Field label={t('labor.workerName')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={t('labor.laborType')}>

@@ -43,15 +43,15 @@ export function AnalyticsScreen() {
       <PageHeader kicker={period} title={t('analytics.title')} />
       <Content>
         <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.netBalance')}</div><Money className={`mt-1 block text-xl font-bold ${stats.netBalance >= 0 ? 'text-income' : 'text-expense'}`}>{store.money(stats.netBalance)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.income - point.expenses)} color="#2563EB" /></Card>
-          <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.income')}</div><Money className="mt-1 block text-xl font-bold text-income">{store.money(stats.totalIncome)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.income)} color="#10B981" /></Card>
-          <Card className="flex items-end justify-between"><div><div className="text-[13px] text-muted">{t('analytics.expenses')}</div><Money className="mt-1 block text-xl font-bold text-expense">{store.money(stats.totalExpenses)}</Money></div><Sparkline data={stats.monthlyTrend.map((point) => point.expenses)} color="#EF4444" /></Card>
-          <Card><div className="text-[13px] text-muted">{t('invoice.status.overdue')}</div><Money className="mt-1 block text-xl font-bold text-expense">{store.money(stats.overdueAmount)}</Money></Card>
+          <Card className="flex min-w-0 flex-col gap-2 p-3"><div className="text-[13px] text-muted">{t('analytics.netBalance')}</div><Money className={`block truncate text-lg font-bold ${stats.netBalance >= 0 ? 'text-income' : 'text-expense'}`}>{store.money(stats.netBalance)}</Money><div className="flex justify-end"><Sparkline data={stats.monthlyTrend.map((point) => point.income - point.expenses)} color="#2563EB" /></div></Card>
+          <Card className="flex min-w-0 flex-col gap-2 p-3"><div className="text-[13px] text-muted">{t('analytics.income')}</div><Money className="block truncate text-lg font-bold text-income">{store.money(stats.totalIncome)}</Money><div className="flex justify-end"><Sparkline data={stats.monthlyTrend.map((point) => point.income)} color="#10B981" /></div></Card>
+          <Card className="flex min-w-0 flex-col gap-2 p-3"><div className="text-[13px] text-muted">{t('analytics.expenses')}</div><Money className="block truncate text-lg font-bold text-expense">{store.money(stats.totalExpenses)}</Money><div className="flex justify-end"><Sparkline data={stats.monthlyTrend.map((point) => point.expenses)} color="#EF4444" /></div></Card>
+          <Card className="p-3"><div className="text-[13px] text-muted">{t('invoice.status.overdue')}</div><Money className="mt-1 block text-lg font-bold text-expense">{store.money(stats.overdueAmount)}</Money></Card>
         </div>
         <Card className="mb-3 min-w-0 overflow-hidden">
           <strong>{t('analytics.incomeVsExpenses')}</strong>
           {!stats.showMonthlyTrend || !stats.monthlyTrend.length ? <p className="mt-2 text-sm text-muted">{t('analytics.noTrendData')}</p> : (
-            <IncomeExpenseChart data={stats.monthlyTrend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} />
+            <IncomeExpenseChart data={stats.monthlyTrend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} locale={store.locale} />
           )}
           <PeriodPicker value={period} onChange={setPeriod} options={PERIODS} />
         </Card>
@@ -94,7 +94,7 @@ export function AnalyticsScreen() {
               <div key={item.project.id} className="mt-3">
                 <div className="mb-1 flex items-center justify-between gap-2 text-sm">
                   <span className="flex items-center gap-2"><Initials name={item.project.clientName} />{item.project.name}</span>
-                  <span>{item.utilization.toFixed(0)}%</span>
+                  <span className="bidi-isolate" dir="ltr">{item.utilization.toFixed(0)}%</span>
                 </div>
                 <ProgressBar value={item.utilization} color={utilColor(item.utilization)} />
               </div>

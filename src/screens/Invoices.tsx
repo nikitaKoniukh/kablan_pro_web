@@ -9,7 +9,7 @@ import type { Invoice, InvoiceFilter } from '../domain/types'
 import { MoreHorizontal } from 'lucide-react'
 import { Badge, Button, Input, Money, Select } from '../ui/primitives'
 import { Initials } from '../ui/visuals'
-import { SegmentedControl } from '../ui/controls'
+import { SegmentedControl, Toggle } from '../ui/controls'
 import { SwipeRow } from '../ui/swipe'
 import { useFeedback } from '../ui/feedback'
 
@@ -61,6 +61,7 @@ export function InvoicesScreen() {
         </div>
         <div className="mb-3 overflow-x-auto">
           <SegmentedControl
+            scroll
             value={filter}
             onChange={setFilter}
             options={(['all', 'paid', 'unpaid', 'overdue'] as InvoiceFilter[]).map((item) => ({
@@ -70,7 +71,7 @@ export function InvoicesScreen() {
           />
         </div>
         {!store.data.invoices.length ? <EmptyState title={t('invoice.empty')} action={t('invoice.add')} onAction={() => setCreating(true)} /> : null}
-        {store.data.invoices.length > 0 && !invoices.length ? <EmptyState title={t('No matching invoices')} /> : null}
+        {store.data.invoices.length > 0 && !invoices.length ? <EmptyState title={t('No matching invoices')} action={t('web.resetFilters')} onAction={() => { setQuery(''); setFilter('all') }} /> : null}
         <div className="flex flex-col gap-2">
           {invoices.map((invoice) => {
             const status = invoiceStatus(invoice)
@@ -81,7 +82,7 @@ export function InvoicesScreen() {
                   actions={[
                     ...(!invoice.isPaid ? [{
                       key: 'paid',
-                      label: t('web.markPaid'),
+                      label: t('web.markPaidShort'),
                       tone: 'income' as const,
                       onClick: () => {
                         void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => {
@@ -180,7 +181,7 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
   const [projectId, setProjectId] = useState(invoice?.projectId ?? lockedProjectId ?? '')
   const valid = clientName.trim() && Number(amount.replace(',', '.')) > 0
   return (
-    <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
+    <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
         {!invoice && store.data.clients.length ? (
           <SegmentedControl
@@ -199,7 +200,7 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
         ) : <Field label={t('invoice.clientName')}><Input value={clientName} onChange={(e) => setClientName(e.target.value)} /></Field>}
         <Field label={t('invoice.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field label={t('invoice.dueDate')}><DateField value={dueDate} onChange={setDueDate} /></Field>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} /> {t('Paid')}</label>
+        <Toggle checked={isPaid} onChange={setIsPaid} label={t('Paid')} />
         <Field label={t('invoice.projectOptional')}>
           <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
             <option value="">{t('invoice.none')}</option>

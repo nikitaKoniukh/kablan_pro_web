@@ -15,7 +15,7 @@ import { categoryLabelKey } from '../domain/enums'
 import { IncomeExpenseChart } from '../ui/charts'
 import { Badge, Button, Card, Input, Money, ProgressBar, Select, Textarea } from '../ui/primitives'
 import { Initials, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
-import { PeriodPicker, SegmentedControl, TrendPill } from '../ui/controls'
+import { PeriodPicker, SegmentedControl, Toggle, TrendPill } from '../ui/controls'
 import { useFeedback } from '../ui/feedback'
 
 type DashPeriod = '1M' | '3M' | '6M' | '1Y' | 'ALL'
@@ -125,7 +125,7 @@ export function ProjectsScreen() {
   return (
     <Screen>
       {store.wide ? (
-        <PageHeader kicker={displayName ? `${t('dashboard.title')} · ${displayName}` : t('dashboard.title')} title={t('dashboard.title')} />
+        <PageHeader kicker={displayName || t('web.account')} title={t('dashboard.title')} />
       ) : null}
       <Content>
         <div className="hero-balance mb-4 overflow-hidden rounded-[28px] p-5 text-white shadow-[0_18px_40px_rgba(37,99,235,0.22)] max-md:p-4">
@@ -191,7 +191,7 @@ export function ProjectsScreen() {
                   </div>
                 </div>
                 {trend.length ? (
-                  <IncomeExpenseChart data={trend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} />
+                  <IncomeExpenseChart data={trend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} locale={store.locale} />
                 ) : (
                   <p className="text-sm text-muted">{t('analytics.noTrendData')}</p>
                 )}
@@ -213,7 +213,7 @@ export function ProjectsScreen() {
         {!store.data.projects.length ? (
           <EmptyState title={t('project.empty')} action={t('project.add')} onAction={openCreate} />
         ) : !projects.length ? (
-          <EmptyState title={t('project.empty')} />
+          <EmptyState title={t('project.empty')} action={t('web.clearSearch')} onAction={() => setQuery('')} />
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
@@ -231,7 +231,7 @@ export function ProjectsScreen() {
               </div>
             </div>
             {trend.length ? (
-              <IncomeExpenseChart data={trend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} />
+              <IncomeExpenseChart data={trend} incomeLabel={t('dashboard.income')} expenseLabel={t('dashboard.expenses')} formatMoney={store.money} locale={store.locale} />
             ) : (
               <p className="text-sm text-muted">{t('analytics.noTrendData')}</p>
             )}
@@ -270,7 +270,7 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
             <div className="mb-1 text-xs text-muted">{t('Budget Utilization')}</div>
             <div className="mb-1 flex items-center justify-between gap-2 text-sm">
               <span><Money>{store.money(spent)}</Money> <span className="text-muted">/ <Money>{store.money(project.budget)}</Money></span></span>
-              <span className="font-semibold">{Math.round(util)}%</span>
+              <span className="bidi-isolate font-semibold" dir="ltr">{Math.round(util)}%</span>
             </div>
             <ProgressBar value={util} color={utilColor(util)} />
           </div>
@@ -295,7 +295,12 @@ function ProjectSheet({ project, onClose }: { project: Project; onClose: () => v
         <div className="flex flex-col gap-3">
           <ProjectCover id={project.id} title={project.name} className="h-36 w-full rounded-2xl" />
           <div className="flex items-center gap-2"><Initials name={project.clientName} /><span>{project.clientName}</span></div>
+          <div className="text-sm text-muted">{t('web.profit')}</div>
           <Money className="text-3xl font-bold">{store.money(income - spent)}</Money>
+          <div className="flex justify-between gap-3 text-sm">
+            <span>{t('dashboard.income')}: <Money className="text-income">{store.money(income)}</Money></span>
+            <span>{t('dashboard.expenses')}: <Money className="text-expense">{store.money(spent)}</Money></span>
+          </div>
           <div>{t('Budget')}: <Money>{store.money(project.budget)}</Money></div>
           <Button type="button" onClick={() => { onClose(); store.push(`project:${project.id}`) }}>{t('web.openProject')}</Button>
           {client?.phone ? <Button variant="secondary" type="button" onClick={() => { window.location.href = `tel:${client.phone}` }}>{t('web.call')}</Button> : null}
@@ -380,11 +385,17 @@ function ProjectDetail({ project }: { project: Project }) {
                 <div className="text-sm text-muted">{project.clientName}</div>
               </div>
             </div>
-            <div className="text-sm text-muted">{t('Net Balance')}</div>
+            <div className="text-sm text-muted">{t('web.profit')}</div>
             <Money className={`block text-3xl font-bold ${income - spent >= 0 ? 'text-income' : 'text-expense'}`}>{store.money(income - spent)}</Money>
-            <div className="mt-2 flex justify-between">
-              <Money className="text-income">{store.money(income)}</Money>
-              <Money className="text-expense">{store.money(spent)}</Money>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-2xl bg-income-soft px-3 py-2">
+                <div className="text-xs text-muted">{t('dashboard.income')}</div>
+                <Money className="font-semibold text-income">{store.money(income)}</Money>
+              </div>
+              <div className="rounded-2xl bg-expense-soft px-3 py-2">
+                <div className="text-xs text-muted">{t('dashboard.expenses')}</div>
+                <Money className="font-semibold text-expense">{store.money(spent)}</Money>
+              </div>
             </div>
             <div className={spent > project.budget ? 'text-expense' : ''}>{t('Remaining')}: <Money>{store.money(remainingBudgetDisplay(project, store.data.expenses))}</Money></div>
           </Card>
@@ -400,7 +411,7 @@ function ProjectDetail({ project }: { project: Project }) {
             <Card>
               <div>{t('Budget Utilization')}</div>
               <div className="my-2"><ProgressBar value={util} color={utilColor(util)} /></div>
-              <div>{t('{{a1}}% of budget', { a1: util.toFixed(1) })}</div>
+              <div className="bidi-isolate" dir="ltr">{t('{{a1}}% of budget', { a1: util.toFixed(1) })}</div>
             </Card>
           ) : null}
           {categories.length ? (
@@ -410,7 +421,7 @@ function ProjectDetail({ project }: { project: Project }) {
                 <div key={item.category} className="mt-2 flex flex-col gap-1">
                   <div className="flex justify-between text-sm">
                     <span>{t(categoryLabelKey(item.category))}</span>
-                    <Money>{store.money(item.amount)} ({Math.round((item.amount / categoryTotal) * 100)}%)</Money>
+                    <Money>{store.money(item.amount)} <span className="bidi-isolate" dir="ltr">({Math.round((item.amount / categoryTotal) * 100)}%)</span></Money>
                   </div>
                   <ProgressBar value={categoryTotal ? (item.amount / categoryTotal) * 100 : 0} />
                 </div>
@@ -501,7 +512,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
   const spent = project ? totalExpenses(project.id, store.data.expenses) : 0
 
   return (
-    <Sheet title={project ? t('Edit Project') : t('project.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
+    <Sheet title={project ? t('Edit Project') : t('project.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
         <Field label={t('project.name')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         {!project && store.data.clients.length ? (
@@ -535,9 +546,9 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
         ) : null}
         <Field label={t('project.budget')}><Input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
         {project && budgetValue < spent ? <p className="text-amber-700">{t('New budget is less than current expenses ({{a1}})', { a1: store.money(spent) })}</p> : null}
-        <label className="flex items-center gap-2"><input type="checkbox" checked={hasEnd} onChange={(e) => setHasEnd(e.target.checked)} /> {t('End Date')}</label>
+        <Toggle checked={hasEnd} onChange={setHasEnd} label={t('End Date')} />
         {hasEnd ? <Field label={t('End Date')}><DateField value={endDate} onChange={setEndDate} /></Field> : null}
-        <label className="flex items-center gap-2"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> {t('Active Project')}</label>
+        <Toggle checked={isActive} onChange={setIsActive} label={t('Active Project')} />
         <Field label={t('client.notes')}><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
     </Sheet>
@@ -586,9 +597,9 @@ function ExportSheet({ project, onClose }: { project: Project; onClose: () => vo
     formatDateTime: (ms) => new Date(ms).toLocaleString(store.locale),
   })
   return (
-    <Sheet title={t('Export Project')} onClose={onClose} actions={<SaveButton label={t('Share')} onClick={() => void share()} />}>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={includeExpenses} onChange={(e) => setIncludeExpenses(e.target.checked)} /> {t('Include Expenses')}</label>
-      <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={includeInvoices} onChange={(e) => setIncludeInvoices(e.target.checked)} /> {t('Include Invoices')}</label>
+    <Sheet title={t('Export Project')} variant="form" onClose={onClose} actions={<SaveButton label={t('Share')} onClick={() => void share()} />}>
+      <Toggle checked={includeExpenses} onChange={setIncludeExpenses} label={t('Include Expenses')} />
+      <Toggle checked={includeInvoices} onChange={setIncludeInvoices} label={t('Include Invoices')} />
       <pre className="mt-3 whitespace-pre-wrap rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas p-3 text-sm">{text}</pre>
     </Sheet>
   )

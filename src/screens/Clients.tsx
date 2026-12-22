@@ -39,10 +39,10 @@ export function ClientsScreen() {
       <Content>
         <div className="mb-3 flex items-center gap-3">
           <SearchBox value={query} onChange={setQuery} placeholder={t('Search by name, email, or phone')} />
-          {store.wide ? <AddButton label={t('client.add')} onClick={() => setCreating(true)} /> : null}
+          <AddButton label={t('client.add')} onClick={() => setCreating(true)} />
         </div>
         {!store.data.clients.length ? <EmptyState title={t('client.empty')} action={t('client.add')} onAction={() => setCreating(true)} /> : null}
-        {store.data.clients.length > 0 && !clients.length ? <EmptyState title={t('client.empty')} /> : null}
+        {store.data.clients.length > 0 && !clients.length ? <EmptyState title={t('client.empty')} action={t('web.clearSearch')} onAction={() => setQuery('')} /> : null}
         <div className="flex flex-col gap-2">
           {clients.map((client) => (
             <button key={client.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelected(client)}>
@@ -98,7 +98,7 @@ function ClientForm({ client, onClose }: { client?: Client; onClose: () => void 
   const [address, setAddress] = useState(client?.address ?? '')
   const [notes, setNotes] = useState(client?.notes ?? '')
   return (
-    <Sheet title={client ? t('client.editTitle') : t('client.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!name.trim()} onClick={() => void save()} />}>
+    <Sheet title={client ? t('client.editTitle') : t('client.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!name.trim()} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
         <Field label={t('client.name')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={t('client.email')}><Input value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
