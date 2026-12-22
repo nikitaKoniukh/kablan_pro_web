@@ -17,9 +17,9 @@ export function Onboarding() {
   const [page, setPage] = useState(0)
   const last = page === PAGES.length - 1
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center p-6">
+    <div className="relative mx-auto flex min-h-dvh max-w-lg flex-col justify-center p-6">
+      <Button variant="ghost" type="button" className="absolute end-6 top-6 min-h-11" onClick={() => setPrefs({ hasSeenOnboarding: true })}>{t('onboarding.skip')}</Button>
       <Card className="flex flex-col gap-3 p-7">
-        <Button variant="ghost" type="button" onClick={() => setPrefs({ hasSeenOnboarding: true })}>{t('onboarding.skip')}</Button>
         <h1 className="m-0 text-3xl font-semibold tracking-tight">{t(PAGES[page][0])}</h1>
         <p>{t(PAGES[page][1])}</p>
         <div className="flex gap-1.5" aria-hidden="true">

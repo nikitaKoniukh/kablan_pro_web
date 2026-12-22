@@ -8,7 +8,7 @@ import { MotionAnim } from './lottie'
 import { useIsMobileSheet } from './motion'
 import { Button, Input } from './primitives'
 
-export function Sheet({ title, onClose, children, actions }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
+export function Sheet({ title, onClose, children, actions, variant = 'view' }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; variant?: 'view' | 'form' }) {
   const { t } = useTranslation()
   const mobile = useIsMobileSheet()
   return (
@@ -25,9 +25,9 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
         >
           {mobile ? <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D9DEE7]" /> : null}
           <header className="mb-4 flex items-center justify-between gap-2">
-            <Button variant="ghost" type="button" onClick={onClose}>{t('action.cancel')}</Button>
-            <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
-            <div className="flex min-w-16 justify-end">{actions ?? <Button variant="icon" type="button" aria-label={t('action.done')} onClick={onClose}><X className="h-4 w-4" /></Button>}</div>
+            <Button variant="ghost" type="button" className="min-h-11" onClick={onClose}>{variant === 'form' ? t('action.cancel') : t('web.close')}</Button>
+            <Dialog.Title className="min-w-0 truncate text-base font-semibold">{title}</Dialog.Title>
+            <div className="flex min-w-16 justify-end">{actions ?? <Button variant="icon" type="button" aria-label={t('web.close')} onClick={onClose}><X className="h-4 w-4" /></Button>}</div>
           </header>
           {children}
         </Dialog.Content>
@@ -90,7 +90,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
   return (
     <label className="relative flex min-w-0 flex-1 items-center">
       <Search className="pointer-events-none absolute start-3 h-4 w-4 text-muted" />
-      <Input className="rounded-full ps-9" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <Input className="h-11 rounded-full ps-9" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </label>
   )
 }
@@ -147,14 +147,17 @@ function MonthNav({ cursor, onCursor }: { cursor: Date; onCursor: (next: Date) =
   const { i18n, t } = useTranslation()
   const year = cursor.getFullYear()
   const month = cursor.getMonth()
+  const rtl = i18n.dir() === 'rtl'
+  const PrevIcon = rtl ? ChevronRight : ChevronLeft
+  const NextIcon = rtl ? ChevronLeft : ChevronRight
   return (
     <div className="mb-1 flex items-center justify-between gap-3">
       <Button variant="icon" type="button" aria-label={t('onboarding.back')} onClick={() => onCursor(new Date(year, month - 1, 1))}>
-        <ChevronLeft className="chevron-prev h-4 w-4" />
+        <PrevIcon className="h-4 w-4" />
       </Button>
       <strong>{monthTitle(cursor, i18n.language)}</strong>
       <Button variant="icon" type="button" aria-label={t('onboarding.next')} onClick={() => onCursor(new Date(year, month + 1, 1))}>
-        <ChevronRight className="chevron-next h-4 w-4" />
+        <NextIcon className="h-4 w-4" />
       </Button>
     </div>
   )
@@ -253,16 +256,17 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 export function Content({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex-1 px-5 pb-40 md:px-7 md:pb-8', className)}>{children}</div>
+  return <div className={cn('flex-1 px-5 pb-[calc(12rem+env(safe-area-inset-bottom))] md:px-7 md:pb-8', className)}>{children}</div>
 }
 
 export function BackBar({ title, onBack, action }: { title: string; onBack: () => void; action?: ReactNode }) {
-  const { t } = useTranslation()
+  const { i18n, t } = useTranslation()
+  const Icon = i18n.dir() === 'rtl' ? ChevronRight : ChevronLeft
   return (
     <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-canvas/90 px-5 py-4 backdrop-blur md:px-7">
-      <Button variant="ghost" type="button" className="px-0" onClick={onBack}>
-        <ChevronLeft className="chevron-prev h-4 w-4" />
-        {t('action.done')}
+      <Button variant="ghost" type="button" className="min-h-11 px-0" onClick={onBack}>
+        <Icon className="h-4 w-4" />
+        {t('onboarding.back')}
       </Button>
       <h1 className="m-0 truncate text-lg font-semibold">{title}</h1>
       <div>{action}</div>

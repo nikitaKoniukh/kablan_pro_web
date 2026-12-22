@@ -12,7 +12,7 @@ const buttonVariants = cva(
         secondary: 'border border-line bg-white text-ink hover:bg-canvas',
         ghost: 'text-brand hover:bg-brand-soft',
         danger: 'text-expense hover:bg-expense-soft',
-        icon: 'h-10 w-10 rounded-xl border border-line bg-white text-ink hover:bg-canvas',
+        icon: 'h-11 w-11 rounded-xl border border-line bg-white text-ink hover:bg-canvas',
       },
       size: {
         default: 'h-10 px-4',
@@ -32,7 +32,7 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
   const Comp = asChild ? Slot : 'button'
-  return <Comp className={cn(buttonVariants({ variant, size }), variant === 'icon' ? 'h-10 w-10 px-0' : null, className)} {...props} />
+  return <Comp className={cn(buttonVariants({ variant, size }), variant === 'icon' ? 'h-11 w-11 px-0' : null, className)} {...props} />
 }
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -70,6 +70,14 @@ export function ProgressBar({ value, color = '#2563EB' }: { value: number; color
   )
 }
 
+export function presentMoney(value: string): string {
+  if (!value.includes('₪')) return value
+  const plain = value.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/₪/g, '').replace(/\s+/g, ' ').trim()
+  const negative = plain.startsWith('-') || plain.startsWith('−')
+  const amount = plain.replace(/^[-−]\s*/, '')
+  return `${negative ? '-' : ''}${amount} ₪`
+}
+
 export function Money({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('money', className)}>{children}</span>
+  return <span className={cn('money', className)}>{typeof children === 'string' ? presentMoney(children) : children}</span>
 }

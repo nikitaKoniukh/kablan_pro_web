@@ -79,18 +79,19 @@ export function ExpensesScreen() {
         <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
           {store.wide ? <AddButton label={t('expense.add')} onClick={() => setCreating(true)} /> : null}
           {store.wide ? <Button variant="secondary" type="button" onClick={() => setScanning(true)}><ScanLine className="h-4 w-4" />{t('scan.title')}</Button> : null}
-          <Button variant="secondary" type="button" onClick={() => setFilters(true)}><Filter className="h-4 w-4" />{t('Filters')}</Button>
+          <Button variant="secondary" type="button" className="min-h-11" onClick={() => setFilters(true)}><Filter className="h-4 w-4" />{t('Filters')}</Button>
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder={t('Search expenses')} />
         <div className="my-3 overflow-x-auto">
           <SegmentedControl
+            scroll
             value={category}
             onChange={setCategory}
             options={[{ id: 'ALL', label: t('All') }, ...EXPENSE_CATEGORIES.map((item) => ({ id: item, label: t(categoryLabelKey(item)) }))]}
           />
         </div>
         {!store.data.expenses.length ? <EmptyState title={t('expense.empty')} action={t('expense.add')} onAction={() => setCreating(true)} /> : null}
-        {store.data.expenses.length > 0 && !filtered.length ? <EmptyState title={t('No matching expenses')} /> : null}
+        {store.data.expenses.length > 0 && !filtered.length ? <EmptyState title={t('No matching expenses')} action={query || category !== 'ALL' || start || end ? t('web.resetFilters') : undefined} onAction={() => { setQuery(''); setCategory('ALL'); setStart(''); setEnd('') }} /> : null}
         {groups.map(([day, items]) => (
           <Card key={day} className="mb-3 overflow-hidden p-0">
             <div className="flex justify-between gap-3 border-b border-line-soft bg-canvas px-4 py-3"><strong>{dayHeader(day, store.locale, t)}</strong><Money>{store.money(items.reduce((sum, item) => sum + item.amount, 0))}</Money></div>
@@ -214,7 +215,7 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
   const valid = category === 'LABOR' ? Boolean(workerId) && (multiDay ? days.length > 0 : amountValue > 0) : Boolean(description.trim()) && amountValue > 0
 
   return (
-    <Sheet title={expense ? t('Edit Expense') : t('expense.newTitle')} onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
+    <Sheet title={expense ? t('Edit Expense') : t('expense.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
         <Field label={t('expense.category')}>
           <Select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
@@ -316,13 +317,24 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   const [review, setReview] = useState<{ amount: string; description: string; date: string; category: ExpenseCategory; projectId: string; preview: string; jpeg: Blob } | null>(null)
 
   return (
-    <Sheet title={review ? t('scan.reviewTitle') : t('scan.title')} onClose={onClose} actions={review ? <SaveButton label={t('action.save')} onClick={() => void save()} /> : null}>
+    <Sheet title={review ? t('scan.reviewTitle') : t('scan.title')} variant="form" onClose={onClose} actions={review ? <SaveButton label={t('action.save')} onClick={() => void save()} /> : null}>
       {!review ? (
         <div className="flex flex-col gap-3">
           <p>{t('scan.importFooter')}</p>
-          <Field label={t('web.chooseFile')}>
-            <input className="w-full rounded-2xl border border-[rgba(15,23,42,0.06)] bg-white px-3 py-2 text-sm file:me-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand" type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => e.target.files?.[0] && void run(e.target.files[0])} />
-          </Field>
+          <label
+            className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-brand/40 bg-brand-soft px-4 py-6 text-center"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault()
+              const file = event.dataTransfer.files[0]
+              if (file) void run(file)
+            }}
+          >
+            <ScanLine className="h-6 w-6 text-brand" />
+            <span className="text-sm font-semibold text-brand">{t('web.dropzone')}</span>
+            <span className="text-xs text-muted">{t('web.chooseFile')} · {t('web.takePhoto')}</span>
+            <input className="sr-only" type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => e.target.files?.[0] && void run(e.target.files[0])} />
+          </label>
           {busy ? (
             <div className="flex flex-col items-center gap-3 py-4">
               <MotionAnim kind="scan" className="h-36 w-36" />

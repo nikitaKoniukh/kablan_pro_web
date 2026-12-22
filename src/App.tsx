@@ -12,10 +12,12 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useStore } from './state/store'
+import { invoiceStatus } from './domain/calc'
+import { buildReminders } from './domain/notificationRules'
 import { AuthScreen } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
 import { ProjectsScreen } from './screens/Projects'
@@ -27,7 +29,7 @@ import { AnalyticsScreen } from './screens/Analytics'
 import { SettingsScreen } from './screens/Settings'
 import { DeleteAccountPage, PrivacyPage, SupportPage, TermsPage } from './screens/Legal'
 import type { AppTab } from './domain/types'
-import { Button } from './ui/primitives'
+import { Badge, Button, Money, presentMoney } from './ui/primitives'
 import { Initials } from './ui/visuals'
 import { cn } from './lib/cn'
 import { FeedbackProvider, SuccessToast, useFeedback } from './ui/feedback'
@@ -58,15 +60,29 @@ function TabIcon({ id, className }: { id: AppTab; className?: string }) {
   return <Settings {...props} />
 }
 
+function LocaleBootstrap() {
+  const store = useStore()
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('lang')) return
+    if (localStorage.getItem('kablanpro.prefs')) return
+    const nav = navigator.language.toLowerCase()
+    const detected = nav.startsWith('ru') ? 'ru' : nav.startsWith('en') ? 'en' : nav.startsWith('he') ? 'he' : null
+    if (detected && detected !== store.prefs.languageCode) store.setPrefs({ languageCode: detected })
+  }, [])
+  return null
+}
+
 export default function App() {
   return (
     <FeedbackProvider>
+      <LocaleBootstrap />
       <Routes>
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/delete-account" element={<DeleteAccountPage />} />
-        <Route path="/*" element={<AppShell />} />
+        <Route path="/" element={<AppShell />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <SuccessToast />
     </FeedbackProvider>
@@ -79,6 +95,7 @@ function AppShell() {
   const feedback = useFeedback()
   const [moreOpen, setMoreOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
   if (!store.authReady) {
     return (
       <div className="mx-auto min-h-dvh max-w-lg px-5 py-10">
@@ -178,20 +195,19 @@ function AppShell() {
         </button>
       </nav>
       {moreOpen ? (
-        <>
-          <div className="fixed inset-0 z-20" onClick={() => setMoreOpen(false)} />
-          <div className="fixed inset-x-3 bottom-[calc(88px+env(safe-area-inset-bottom))] z-30 rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white/95 p-2 shadow-xl backdrop-blur-xl">
+        <Sheet title={t('web.more')} onClose={() => setMoreOpen(false)}>
+          <div className="flex flex-col gap-1">
             {MORE_TABS.map((id) => {
               const tab = TABS.find((item) => item.id === id)!
               return (
-                <button key={id} type="button" className={cn('flex w-full items-center gap-2.5 rounded-2xl px-3 py-3 text-start text-sm active:scale-[0.98]', store.tab === id && 'bg-brand-soft font-semibold text-brand')} onClick={() => openTab(id)}>
+                <button key={id} type="button" className={cn('flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3 py-3 text-start text-sm active:scale-[0.98]', store.tab === id && 'bg-brand-soft font-semibold text-brand')} onClick={() => openTab(id)}>
                   <TabIcon id={id} />
                   {t(tab.key)}
                 </button>
               )
             })}
           </div>
-        </>
+        </Sheet>
       ) : null}
       {addOpen ? (
         <Sheet title={t('web.quickAdd')} onClose={() => setAddOpen(false)}>
@@ -209,20 +225,29 @@ function AppShell() {
   return (
     <div className={cn('min-h-dvh bg-canvas', store.wide && 'flex')}>
       {store.wide ? sideNav : null}
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <div className={cn('flex min-h-dvh min-w-0 flex-1 flex-col', !store.wide && 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]')}>
         {store.wide ? (
-          <div className="flex items-center justify-end gap-2 px-7 pt-5">
-            <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => openTab('settings')}>
-              <Bell className="h-4 w-4" />
-            </Button>
-            <div className="rounded-2xl border border-[rgba(15,23,42,0.06)] bg-white px-3 py-2 text-sm text-muted">
-              {new Intl.DateTimeFormat(store.locale, { month: 'long', year: 'numeric' }).format(Date.now())}
+          <div className="flex items-center justify-between gap-3 px-7 pt-5">
+            <div className="min-w-0 truncate text-sm font-medium text-muted">{store.user.displayName || store.user.email}</div>
+            <div className="flex items-center gap-2">
+              <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => setNotesOpen(true)}>
+                <Bell className="h-4 w-4" />
+              </Button>
+              <div className="rounded-2xl border border-[rgba(15,23,42,0.06)] bg-white px-3 py-2 text-sm text-muted">
+                {new Intl.DateTimeFormat(store.locale, { month: 'long', year: 'numeric' }).format(Date.now())}
+              </div>
             </div>
           </div>
-        ) : (
+        ) : store.tab === 'projects' && store.stack.length === 0 ? (
           <div className="flex items-center justify-between px-5 pt-4">
-            <strong>{t(TABS.find((tab) => tab.id === store.tab)?.key ?? 'dashboard.title')}</strong>
-            <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => openTab('settings')}>
+            <strong>{t('dashboard.title')}</strong>
+            <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => setNotesOpen(true)}>
+              <Bell className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-end px-5 pt-4">
+            <Button variant="icon" type="button" aria-label={t('web.reminders')} onClick={() => setNotesOpen(true)}>
               <Bell className="h-4 w-4" />
             </Button>
           </div>
@@ -230,7 +255,61 @@ function AppShell() {
         <div className="min-w-0 flex-1">{screen}</div>
       </div>
       {!store.wide ? mobileNav : null}
+      {notesOpen ? <NotificationsSheet onClose={() => setNotesOpen(false)} /> : null}
       {store.error ? <ConfirmLikeError message={store.error} onClose={() => store.setError(null)} /> : null}
+    </div>
+  )
+}
+
+function NotificationsSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
+  const store = useStore()
+  const reminders = buildReminders(store.prefs, store.data.projects, store.data.expenses, store.data.invoices, (amount) => presentMoney(store.money(amount)))
+  const attention = store.data.invoices
+    .filter((invoice) => {
+      const status = invoiceStatus(invoice)
+      return status === 'overdue' || status === 'pending'
+    })
+    .sort((a, b) => a.dueDate - b.dueDate)
+  return (
+    <Sheet title={t('web.notifications')} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <strong className="text-sm">{t('web.needsAttention')}</strong>
+        {!attention.length ? <p className="text-sm text-muted">{t('web.noAttention')}</p> : attention.map((invoice) => {
+          const status = invoiceStatus(invoice)
+          return (
+            <button key={invoice.id} type="button" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas px-3 py-3 text-start" onClick={() => { onClose(); store.openRoute('invoices', `invoice:${invoice.id}`) }}>
+              <span className="min-w-0">
+                <strong className="block truncate">{invoice.clientName}</strong>
+                <Badge tone={status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+              </span>
+              <Money>{store.money(invoice.amount)}</Money>
+            </button>
+          )
+        })}
+        <strong className="text-sm">{t('web.reminders')}</strong>
+        {!reminders.length ? <p className="text-sm text-muted">{t('web.noReminders')}</p> : reminders.map((reminder) => (
+          <button key={reminder.id} type="button" className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-3 text-start" onClick={() => {
+            onClose()
+            if (reminder.invoiceId) store.openRoute('invoices', `invoice:${reminder.invoiceId}`)
+            else if (reminder.projectId) store.openRoute('projects', `project:${reminder.projectId}`)
+          }}>
+            <strong>{t(reminder.titleKey)}</strong>
+            <div className="text-sm">{t(reminder.bodyKey, reminder.bodyArgs)}</div>
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  )
+}
+
+function NotFoundPage() {
+  const { t } = useTranslation()
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center p-6 text-start">
+      <h1 className="m-0 text-3xl font-semibold">{t('web.notFoundTitle')}</h1>
+      <p className="text-muted">{t('web.notFoundBody')}</p>
+      <Link className="inline-flex min-h-11 items-center font-semibold" to="/">{t('web.returnHome')}</Link>
     </div>
   )
 }

@@ -15,7 +15,8 @@ export function SwipeRow({
   const startY = useRef(0)
   const dragging = useRef(false)
   const [offset, setOffset] = useState(0)
-  const width = Math.min(168, actions.length * 84)
+  const actionWidth = Math.max(76, ...actions.map((action) => Math.min(148, 28 + action.label.length * 10)))
+  const width = actions.length * actionWidth
 
   const close = () => setOffset(0)
 
@@ -33,9 +34,7 @@ export function SwipeRow({
     if (Math.abs(dx) > 8) dragging.current = true
     const rtl = isRtl()
     const reveal = rtl ? dx : -dx
-    const next = Math.max(0, Math.min(width, reveal + (offset && !dragging.current ? offset : 0)))
     if (dragging.current) setOffset(Math.max(0, Math.min(width, reveal)))
-    else if (offset) setOffset(next)
   }
 
   const onPointerUp = () => {
@@ -47,31 +46,39 @@ export function SwipeRow({
     setOffset((current) => (current > width * 0.4 ? width : 0))
   }
 
-  const rtl = isRtl()
+  const open = offset > 0
 
   return (
-    <div className="relative overflow-hidden">
-      <div className={cn('absolute inset-y-0 flex', rtl ? 'start-0' : 'end-0')}>
-        {actions.map((action) => (
-          <button
-            key={action.key}
-            type="button"
-            className={cn('w-[84px] text-sm font-semibold text-white', action.tone === 'income' ? 'bg-income' : 'bg-expense')}
-            onClick={() => { close(); action.onClick() }}
-          >
-            {action.label}
-          </button>
-        ))}
-      </div>
+    <div className="group/swipe relative isolate flex select-none overflow-hidden" data-open={open ? '' : undefined}>
       <div
-        className="relative bg-white transition-transform duration-200 ease-out"
-        style={{ transform: `translateX(${rtl ? offset : -offset}px)`, touchAction: 'pan-y' }}
+        className="relative z-10 min-w-0 select-none bg-white transition-[width] duration-200 ease-out"
+        style={{ width: `calc(100% - ${offset}px)`, touchAction: 'pan-y' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={close}
       >
         {children}
+      </div>
+      <div
+        className={cn('flex shrink-0 overflow-hidden', open ? 'visible' : 'invisible')}
+        style={{ width: offset }}
+        aria-hidden={!open}
+      >
+        {actions.map((action) => (
+          <button
+            key={action.key}
+            type="button"
+            className={cn(
+              'flex min-h-11 shrink-0 items-center justify-center px-2 text-center text-xs font-semibold leading-tight whitespace-nowrap text-white',
+              action.tone === 'income' ? 'bg-income' : 'bg-expense',
+            )}
+            style={{ width: actionWidth }}
+            onClick={() => { close(); action.onClick() }}
+          >
+            {action.label}
+          </button>
+        ))}
       </div>
     </div>
   )

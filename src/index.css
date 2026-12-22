@@ -34,17 +34,15 @@
   button, a, [role="button"] { transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease; }
 }
 
-.money { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+.money { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; white-space: nowrap; display: inline-block; }
+
+.bidi-isolate { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
 .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; background: #F8F9FB; border: 1px solid #E8EBF0; border-radius: 16px; padding: 10px; }
-.calendar button { border: 0; border-radius: 10px; padding: 8px 0; background: transparent; color: #111827; min-height: 36px; }
+.calendar button { border: 0; border-radius: 10px; padding: 8px 0; background: transparent; color: #111827; min-height: 44px; }
 .calendar button:hover { background: #EFF6FF; }
 .calendar button.selected { background: #2563EB; color: white; font-weight: 700; }
 .calendar .dow { text-align: center; color: #6B7280; font-size: 12px; font-weight: 600; padding: 4px 0; }
-
-.chevron-prev { transform: rotate(180deg); }
-[dir="rtl"] .chevron-prev { transform: none; }
-[dir="rtl"] .chevron-next { transform: rotate(180deg); }
 
 .hero-balance {
   background: linear-gradient(160deg, #3B82F6 0%, #2563EB 48%, #1D4ED8 100%);
@@ -72,6 +70,12 @@
   from { transform: translateX(-24px); opacity: 0.4; }
   to { transform: translateX(0); opacity: 1; }
 }
+
+.legal-copy { text-align: start; }
+.legal-copy h1 { margin: 0.25rem 0 0.5rem; font-size: 1.75rem; font-weight: 650; line-height: 1.25; }
+.legal-copy h2 { margin: 1.25rem 0 0.35rem; font-size: 1.125rem; font-weight: 650; line-height: 1.35; }
+.legal-copy p, .legal-copy li { margin: 0.35rem 0; line-height: 1.6; color: #111827; }
+.legal-copy ol { margin: 0.5rem 0; padding-inline-start: 1.25rem; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
