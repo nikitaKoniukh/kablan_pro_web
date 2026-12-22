@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, Confirm, Content, DateField, EmptyState, Field, MultiDatePicker, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { EXPENSE_CATEGORIES, categoryLabelKey, endOfDay, fromDateInput, newId, startOfDay, toDateInput, usesQuantity } from '../domain/enums'
-import { effectiveRate, supportsDaily, supportsHourly } from '../domain/calc'
+import { effectiveRate, parseCurrencyInput, supportsDaily, supportsHourly } from '../domain/calc'
 import { deleteExpenseDoc, saveExpense, uploadReceipt } from '../data/repo'
 import { scanFile } from '../data/ocr'
 import { guessCategoryFromDescription } from '../domain/ocrParser'
@@ -28,7 +28,9 @@ export function ExpensesScreen() {
   const [creating, setCreating] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [filters, setFilters] = useState(false)
-  const [selected, setSelected] = useState<Expense | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
+  const selected = selectedId ? store.data.expenses.find((item) => item.id === selectedId) ?? null : null
 
   useEffect(() => {
     if (feedback.createKind === 'expense') {
@@ -43,8 +45,7 @@ export function ExpensesScreen() {
 
   useEffect(() => {
     if (route?.startsWith('expense:')) {
-      const expense = store.data.expenses.find((item) => item.id === route.slice(8))
-      if (expense) setSelected(expense)
+      setSelectedId(route.slice(8))
     }
   }, [route, store.data.expenses])
 
@@ -68,7 +69,7 @@ export function ExpensesScreen() {
   }, [filtered])
 
   const closeSelected = () => {
-    setSelected(null)
+    setSelectedId(null)
     if (route?.startsWith('expense:')) store.popToRoot()
   }
 
@@ -100,15 +101,12 @@ export function ExpensesScreen() {
               return (
                 <SwipeRow
                   key={expense.id}
-                  onOpen={() => setSelected(expense)}
+                  onOpen={() => setSelectedId(expense.id)}
                   actions={[{
                     key: 'delete',
                     label: t('action.delete'),
                     tone: 'expense',
-                    onClick: () => {
-                      void deleteExpenseDoc(store.user!.uid, expense)
-                      feedback.showUndo(t('web.expenseDeleted'), t('web.undo'), () => { void saveExpense(store.user!.uid, expense) })
-                    },
+                    onClick: () => setPendingDelete(expense),
                   }]}
                 >
                   <div className="flex w-full items-center gap-3 border-b border-line-soft px-4 py-3 text-start last:border-0">
@@ -128,6 +126,17 @@ export function ExpensesScreen() {
       {creating ? <ExpenseForm onClose={() => setCreating(false)} /> : null}
       {scanning ? <ScanFlow onClose={() => setScanning(false)} /> : null}
       {selected ? <ExpenseSheet expense={selected} onClose={closeSelected} /> : null}
+      {pendingDelete ? (
+        <Confirm
+          message={t('Are you sure you want to delete this expense?')}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            void deleteExpenseDoc(store.user!.uid, pendingDelete)
+            feedback.showUndo(t('web.expenseDeleted'), t('web.undo'), () => { void saveExpense(store.user!.uid, pendingDelete) })
+            setPendingDelete(null)
+          }}
+        />
+      ) : null}
       {filters ? (
         <Sheet title={t('Filter Expenses')} onClose={() => setFilters(false)}>
           <div className="flex flex-col gap-3">
@@ -211,8 +220,18 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
   const [days, setDays] = useState<string[]>([])
   const worker = store.data.workers.find((item) => item.id === workerId)
   const multiDay = !expense && category === 'LABOR' && laborType === 'DAILY'
-  const amountValue = Number((amount || '0').replace(',', '.'))
-  const valid = category === 'LABOR' ? Boolean(workerId) && (multiDay ? days.length > 0 : amountValue > 0) : Boolean(description.trim()) && amountValue > 0
+  const parsedAmount = amount.trim() ? parseCurrencyInput(amount) : null
+  const amountValue = parsedAmount ?? 0
+  const parsedUnits = units.trim() ? parseCurrencyInput(units) : null
+  const fallbackDaily = worker ? (effectiveRate(worker, 'DAILY') ?? 0) : 0
+  const perDayAmount = amount.trim()
+    ? (parsedAmount != null && days.length > 0 ? parsedAmount / days.length : parsedAmount)
+    : fallbackDaily
+  const valid = category === 'LABOR'
+    ? Boolean(workerId) && (multiDay
+      ? days.length > 0 && perDayAmount != null && Number.isFinite(perDayAmount) && perDayAmount > 0
+      : amountValue > 0 && (!units.trim() || (parsedUnits != null && parsedUnits > 0)))
+    : Boolean(description.trim()) && amountValue > 0
 
   return (
     <Sheet title={expense ? t('Edit Expense') : t('expense.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
@@ -251,7 +270,8 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
                 <Input inputMode="decimal" value={units} onChange={(e) => {
                   setUnits(e.target.value)
                   const rate = effectiveRate(worker, laborType)
-                  if (rate && Number(e.target.value) > 0) setAmount(String(rate * Number(e.target.value)))
+                  const parsed = parseCurrencyInput(e.target.value)
+                  if (rate && parsed != null && parsed > 0) setAmount(String(rate * parsed))
                 }} />
               </Field>
             ) : null}
@@ -274,10 +294,12 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
   )
 
   async function save() {
+    if (!valid) return
     try {
       if (multiDay && worker) {
-        const total = amountValue || ((effectiveRate(worker, 'DAILY') ?? 0) * days.length)
-        const daily = total / days.length
+        const total = amount.trim() ? (parsedAmount ?? 0) : fallbackDaily * days.length
+        const daily = days.length ? total / days.length : 0
+        if (!Number.isFinite(daily) || daily <= 0) return
         for (const day of days) {
           await saveExpense(store.user!.uid, {
             id: newId(), category: 'LABOR', amount: daily, descriptionText: worker.workerName, date: fromDateInput(day),
@@ -285,15 +307,17 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
           })
         }
       } else {
+        if (!Number.isFinite(amountValue) || amountValue <= 0) return
+        if (category !== 'LABOR' && !description.trim()) return
         await saveExpense(store.user!.uid, {
           id: expense?.id ?? newId(),
           category,
           amount: amountValue,
-          descriptionText: category === 'LABOR' ? (worker?.workerName ?? description) : description,
+          descriptionText: category === 'LABOR' ? (worker?.workerName ?? description) : description.trim(),
           date: fromDateInput(date),
           projectId: selectedProject || null,
           workerId: category === 'LABOR' ? workerId || null : null,
-          unitsWorked: category === 'LABOR' && units ? Number(units) : null,
+          unitsWorked: category === 'LABOR' && units.trim() ? parsedUnits : null,
           laborTypeSnapshot: category === 'LABOR' ? laborType : null,
           notes: notes || null,
           receiptImageUri: expense?.receiptImageUri ?? null,
@@ -315,9 +339,11 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState<'upload' | 'scan' | 'draft'>('upload')
   const [review, setReview] = useState<{ amount: string; description: string; date: string; category: ExpenseCategory; projectId: string; preview: string; jpeg: Blob } | null>(null)
+  const parsedAmount = review ? parseCurrencyInput(review.amount) : null
+  const canSave = Boolean(review && parsedAmount != null && parsedAmount > 0 && review.description.trim().length > 0)
 
   return (
-    <Sheet title={review ? t('scan.reviewTitle') : t('scan.title')} variant="form" onClose={onClose} actions={review ? <SaveButton label={t('action.save')} onClick={() => void save()} /> : null}>
+    <Sheet title={review ? t('scan.reviewTitle') : t('scan.title')} variant="form" onClose={onClose} actions={review ? <SaveButton label={t('action.save')} disabled={!canSave} onClick={() => void save()} /> : null}>
       {!review ? (
         <div className="flex flex-col gap-3">
           <p>{t('scan.importFooter')}</p>
@@ -365,7 +391,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
           <Field label={t('expense.projectOptional')}>
             <Select value={review.projectId} onChange={(e) => setReview({ ...review, projectId: e.target.value })}>
               <option value="">{t('expense.none')}</option>
-              {store.data.projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {store.data.projects.filter((item) => item.isActive || item.id === review.projectId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </Select>
           </Field>
         </div>
@@ -398,12 +424,14 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   }
 
   async function save() {
-    if (!review) return
+    if (!review || !canSave) return
+    const amount = parseCurrencyInput(review.amount)
+    if (amount == null || amount <= 0 || !review.description.trim()) return
     const id = newId()
     try {
       const url = await uploadReceipt(store.user!.uid, id, review.jpeg, 'jpg')
       await saveExpense(store.user!.uid, {
-        id, category: review.category, amount: Number(review.amount.replace(',', '.')), descriptionText: review.description,
+        id, category: review.category, amount, descriptionText: review.description.trim(),
         date: fromDateInput(review.date), projectId: review.projectId || null, workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: url, lastModified: Date.now(),
       })
       feedback.showSuccess(t('web.saved'))

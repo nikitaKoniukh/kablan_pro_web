@@ -15,7 +15,8 @@ export function ClientsScreen() {
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const [selected, setSelected] = useState<Client | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected = selectedId ? store.data.clients.find((item) => item.id === selectedId) ?? null : null
   const clients = useMemo(() => store.data.clients.filter((client) => {
     const q = query.toLowerCase()
     return !q || client.name.toLowerCase().includes(q) || (client.email ?? '').toLowerCase().includes(q) || (client.phone ?? '').includes(q)
@@ -23,13 +24,12 @@ export function ClientsScreen() {
 
   useEffect(() => {
     if (route?.startsWith('client:')) {
-      const client = store.data.clients.find((item) => item.id === route.slice(7))
-      if (client) setSelected(client)
+      setSelectedId(route.slice(7))
     }
   }, [route, store.data.clients])
 
   const closeSelected = () => {
-    setSelected(null)
+    setSelectedId(null)
     if (route?.startsWith('client:')) store.popToRoot()
   }
 
@@ -45,7 +45,7 @@ export function ClientsScreen() {
         {store.data.clients.length > 0 && !clients.length ? <EmptyState title={t('client.empty')} action={t('web.clearSearch')} onAction={() => setQuery('')} /> : null}
         <div className="flex flex-col gap-2">
           {clients.map((client) => (
-            <button key={client.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelected(client)}>
+            <button key={client.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelectedId(client.id)}>
               <span className="flex items-center gap-2"><Initials name={client.name} /><strong>{client.name}</strong></span>
               <span className="text-sm text-muted">{client.phone ?? client.email ?? ''}</span>
             </button>

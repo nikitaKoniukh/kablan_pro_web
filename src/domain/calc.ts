@@ -1,4 +1,4 @@
-import { CATEGORY_COLORS, EXPENSE_CATEGORIES } from './enums'
+import { CATEGORY_COLORS, EXPENSE_CATEGORIES, startOfDay } from './enums'
 import type { Expense, ExpenseCategory, Invoice, LaborDetails, Project } from './types'
 
 export function projectExpenses(projectId: string, expenses: Expense[]): Expense[] {
@@ -55,7 +55,7 @@ export function analyticsBudgetColor(utilization: number): string {
 }
 
 export function isOverdue(invoice: Invoice, now = Date.now()): boolean {
-  return !invoice.isPaid && invoice.dueDate < now
+  return !invoice.isPaid && startOfDay(invoice.dueDate) < startOfDay(now)
 }
 
 export function invoiceStatus(invoice: Invoice, now = Date.now()): 'paid' | 'overdue' | 'pending' {
@@ -109,11 +109,31 @@ export function formatMoney(amount: number, currency: string, locale: string): s
 }
 
 export function parseCurrencyInput(raw: string): number | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  const normalized = trimmed.replace(/[^\d,.-]/g, '').replace(',', '.')
-  const value = Number(normalized)
-  return Number.isFinite(value) ? value : null
+  const stripped = raw.replace(/[\s\u00A0\u202F]/g, '')
+  if (!stripped) return null
+  const value = stripped.replace(/[^\d,.\-]/g, '')
+  if (!value || value.includes('-')) return null
+
+  let normalized = value
+  const lastComma = value.lastIndexOf(',')
+  const lastDot = value.lastIndexOf('.')
+  if (lastComma >= 0 && lastDot >= 0) {
+    if (lastComma > lastDot) {
+      normalized = value.replace(/\./g, '').replace(',', '.')
+      if (normalized.includes(',')) return null
+    } else {
+      normalized = value.replace(/,/g, '')
+    }
+  } else if (lastComma >= 0) {
+    if (/^\d{1,3}(,\d{3})+$/.test(value)) normalized = value.replace(/,/g, '')
+    else if (/^\d+,\d+$/.test(value) || /^,\d+$/.test(value)) normalized = value.replace(',', '.')
+    else return null
+  }
+
+  if (!/^\d+(\.\d+)?$/.test(normalized) && !/^\.\d+$/.test(normalized)) return null
+  const parsed = Number(normalized)
+  if (!Number.isFinite(parsed) || parsed < 0) return null
+  return parsed
 }
 
 export function sanitizeForeignKey(id: string | null | undefined, existing: Set<string>): string | null {

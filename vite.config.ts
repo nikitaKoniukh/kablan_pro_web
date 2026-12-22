@@ -14,6 +14,10 @@ export default defineConfig({
             find: /^(?:\.\.?\/)+state\/store(?:\.tsx)?$/,
             replacement: fileURLToPath(new URL('./src/preview/store.tsx', import.meta.url)),
           },
+          {
+            find: /^(?:\.\.?\/)+data\/repo(?:\.ts)?$/,
+            replacement: fileURLToPath(new URL('./src/preview/repo.ts', import.meta.url)),
+          },
         ]
       : [],
   },

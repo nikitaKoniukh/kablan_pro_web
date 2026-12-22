@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
-import { balance, budgetUtilization, categoryTotals, invoiceStatus, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
+import { balance, budgetUtilization, categoryTotals, invoiceStatus, parseCurrencyInput, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
 import { buildAnalytics } from '../domain/analytics'
 import { generateProjectExportText } from '../domain/projectExport'
 import { deleteProjectCascade, ensureClientByName, saveInvoice, saveProject } from '../data/repo'
@@ -46,10 +46,9 @@ function pctDelta(current: number, previous: number): string {
 function chartSeries(period: DashPeriod, store: ReturnType<typeof useStore>) {
   if (period === '1M') return buildAnalytics('30D', store.data.projects, store.data.expenses, store.data.invoices)
   if (period === '3M') return buildAnalytics('90D', store.data.projects, store.data.expenses, store.data.invoices)
+  if (period === '6M') return buildAnalytics('6M', store.data.projects, store.data.expenses, store.data.invoices)
   if (period === '1Y') return buildAnalytics('1Y', store.data.projects, store.data.expenses, store.data.invoices)
-  if (period === 'ALL') return buildAnalytics('All', store.data.projects, store.data.expenses, store.data.invoices)
-  const year = buildAnalytics('1Y', store.data.projects, store.data.expenses, store.data.invoices)
-  return { ...year, monthlyTrend: year.monthlyTrend.slice(-6) }
+  return buildAnalytics('All', store.data.projects, store.data.expenses, store.data.invoices)
 }
 
 export function ProjectsScreen() {
@@ -506,7 +505,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
   const [clientNotes, setClientNotes] = useState('')
-  const budgetValue = Number(budget.replace(',', '.'))
+  const budgetValue = parseCurrencyInput(budget) ?? 0
   const valid = name.trim() && clientName.trim() && budgetValue > 0
   const duplicate = !project && store.data.clients.some((client) => client.name.toLowerCase() === clientName.trim().toLowerCase())
   const spent = project ? totalExpenses(project.id, store.data.expenses) : 0
@@ -555,6 +554,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
   )
 
   async function save() {
+    if (!valid) return
     try {
       if (!project) {
         await ensureClientByName(store.user!.uid, clientName.trim(), store.data, {
@@ -584,6 +584,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
 function ExportSheet({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useTranslation()
   const store = useStore()
+  const feedback = useFeedback()
   const [includeExpenses, setIncludeExpenses] = useState(true)
   const [includeInvoices, setIncludeInvoices] = useState(true)
   const text = generateProjectExportText({
@@ -605,6 +606,10 @@ function ExportSheet({ project, onClose }: { project: Project; onClose: () => vo
   )
   async function share() {
     if (navigator.share) await navigator.share({ text, title: project.name })
-    else await navigator.clipboard.writeText(text)
+    else {
+      await navigator.clipboard.writeText(text)
+      feedback.showSuccess(t('web.copied'))
+      onClose()
+    }
   }
 }

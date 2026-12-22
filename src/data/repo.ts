@@ -112,11 +112,16 @@ export async function deleteClientDoc(uid: string, id: string): Promise<void> {
 export async function deleteProjectCascade(uid: string, projectId: string, data: AppData): Promise<void> {
   const expenses = data.expenses.filter((expense) => expense.projectId === projectId)
   const invoices = data.invoices.filter((invoice) => invoice.projectId === projectId)
-  const batch = writeBatch(db)
-  for (const expense of expenses) batch.delete(userDoc(uid, 'expenses', expense.id))
-  for (const invoice of invoices) batch.delete(userDoc(uid, 'invoices', invoice.id))
-  batch.delete(userDoc(uid, 'projects', projectId))
-  await batch.commit()
+  const refs = [
+    ...expenses.map((expense) => userDoc(uid, 'expenses', expense.id)),
+    ...invoices.map((invoice) => userDoc(uid, 'invoices', invoice.id)),
+    userDoc(uid, 'projects', projectId),
+  ]
+  for (let index = 0; index < refs.length; index += 400) {
+    const batch = writeBatch(db)
+    refs.slice(index, index + 400).forEach((item) => batch.delete(item))
+    await batch.commit()
+  }
   await Promise.all(expenses.map((expense) => deleteReceipt(uid, expense.id)))
 }
 

@@ -29,6 +29,20 @@ describe('export', () => {
     expect(json.preferences.currencyCode).toBe('ILS')
   })
 
+  it('marks invoice overdue from the passed now parameter', () => {
+    const now = new Date('2020-01-15T12:00:00')
+    const withInvoices: AppData = {
+      ...data,
+      invoices: [
+        { id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', amount: 50, dueDate: new Date('2020-01-20T00:00:00').getTime(), isPaid: false, clientName: 'Dana', createdDate: now.getTime(), projectId: data.projects[0].id, lastModified: 1 },
+        { id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', amount: 75, dueDate: new Date('2020-01-10T00:00:00').getTime(), isPaid: false, clientName: 'Dana', createdDate: now.getTime(), projectId: data.projects[0].id, lastModified: 1 },
+      ],
+    }
+    const json = JSON.parse(buildJsonExport(withInvoices, prefs, now))
+    expect(json.invoices[0].isOverdue).toBe(false)
+    expect(json.invoices[1].isOverdue).toBe(true)
+  })
+
   it('builds the iOS project text report', () => {
     const text = generateProjectExportText({
       project: data.projects[0],

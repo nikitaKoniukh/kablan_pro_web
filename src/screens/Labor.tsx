@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { LABOR_TYPES, newId } from '../domain/enums'
-import { workerDaysWorked, workerTotalEarned, workerTotalUnits } from '../domain/calc'
+import { parseCurrencyInput, workerDaysWorked, workerTotalEarned, workerTotalUnits } from '../domain/calc'
 import { deleteWorkerKeepExpenses, saveWorker } from '../data/repo'
 import type { LaborDetails, LaborType } from '../domain/types'
 import { Button, Card, Input, Money, Select, Textarea } from '../ui/primitives'
@@ -16,7 +16,8 @@ export function LaborScreen() {
   const route = store.stack[0]
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const [selected, setSelected] = useState<LaborDetails | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected = selectedId ? store.data.workers.find((item) => item.id === selectedId) ?? null : null
   const workers = useMemo(() => store.data.workers.filter((worker) => {
     const q = query.toLowerCase()
     return !q || worker.workerName.toLowerCase().includes(q) || (worker.notes ?? '').toLowerCase().includes(q)
@@ -24,15 +25,14 @@ export function LaborScreen() {
 
   useEffect(() => {
     if (route?.startsWith('worker:')) {
-      const worker = store.data.workers.find((item) => item.id === route.slice(7))
-      if (worker) setSelected(worker)
+      setSelectedId(route.slice(7))
     }
   }, [route, store.data.workers])
 
   const totalCost = store.data.expenses.filter((expense) => expense.category === 'LABOR').reduce((sum, expense) => sum + expense.amount, 0)
   const openCreate = () => setCreating(true)
   const closeSelected = () => {
-    setSelected(null)
+    setSelectedId(null)
     if (route?.startsWith('worker:')) store.popToRoot()
   }
 
@@ -52,7 +52,7 @@ export function LaborScreen() {
         {store.data.workers.length > 0 && !workers.length ? <EmptyState title={t('labor.noLabor')} action={t('web.clearSearch')} onAction={() => setQuery('')} /> : null}
         <div className="flex flex-col gap-2">
           {workers.map((worker) => (
-            <button key={worker.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelected(worker)}>
+            <button key={worker.id} className="flex w-full items-center justify-between rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white px-4 py-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] active:scale-[0.98]" type="button" onClick={() => setSelectedId(worker.id)}>
               <div className="flex items-center gap-2">
                 <Initials name={worker.workerName} />
                 <div>
@@ -158,6 +158,6 @@ function WorkerForm({ worker, onClose }: { worker?: LaborDetails; onClose: () =>
 }
 
 function num(value: string): number | null {
-  const parsed = Number(value.replace(',', '.'))
-  return value.trim() && Number.isFinite(parsed) ? parsed : null
+  if (!value.trim()) return null
+  return parseCurrencyInput(value)
 }

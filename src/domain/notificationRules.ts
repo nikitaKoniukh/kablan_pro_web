@@ -1,5 +1,5 @@
 import { addDays, startOfDay } from './enums'
-import { budgetUtilization } from './calc'
+import { budgetUtilization, isOverdue } from './calc'
 import type { Expense, Invoice, Preferences, Project } from './types'
 
 export interface InAppReminder {
@@ -38,8 +38,7 @@ export function buildReminders(
       }
     }
     if (prefs.overdueAlertsEnabled) {
-      const overdueAlertAt = addDays(invoice.dueDate, 1)
-      if (now >= overdueAlertAt) {
+      if (isOverdue(invoice, now)) {
         reminders.push({
           id: `invoice-overdue-${invoice.id}`,
           kind: 'overdue',
