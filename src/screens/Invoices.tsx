@@ -101,12 +101,12 @@ export function InvoicesScreen() {
                     },
                   ]}
                 >
-                  <div className="flex w-full items-start justify-between gap-3 px-4 py-3 text-start group-data-[open]/swipe:flex-col group-data-[open]/swipe:items-stretch">
+                  <div className="flex w-full items-start justify-between gap-3 px-4 py-3 text-start group-data-[open]/swipe:flex-col group-data-[open]/swipe:items-stretch group-data-[open]/swipe:gap-2 group-data-[open]/swipe:px-3">
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <Initials name={invoice.clientName} />
                       <div className="min-w-0">
-                        <strong className="block break-words">{invoice.clientName}</strong>
-                        <div className="text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
+                        <strong className="block whitespace-nowrap">{invoice.clientName}</strong>
+                        <div className="whitespace-nowrap text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
                       </div>
                     </div>
                     <div className="shrink-0 text-end group-data-[open]/swipe:flex group-data-[open]/swipe:items-center group-data-[open]/swipe:justify-between group-data-[open]/swipe:gap-2">

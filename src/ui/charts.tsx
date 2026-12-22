@@ -53,7 +53,7 @@ export function IncomeExpenseChart({
   const points = data.map((point) => ({ ...point, label: localizeMonthLabel(point.label, locale) }))
   const ticks = axisTicks(points.flatMap((point) => [point.income, point.expenses]))
   return (
-    <div className="h-64 w-full min-w-0 overflow-hidden" dir="ltr">
+    <div className="h-44 w-full min-w-0 overflow-hidden md:h-64" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <defs>

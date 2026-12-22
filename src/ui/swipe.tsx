@@ -15,7 +15,7 @@ export function SwipeRow({
   const startY = useRef(0)
   const dragging = useRef(false)
   const [offset, setOffset] = useState(0)
-  const actionWidth = Math.max(96, ...actions.map((action) => Math.min(148, 28 + action.label.length * 10)))
+  const actionWidth = Math.max(76, ...actions.map((action) => Math.min(148, 28 + action.label.length * 10)))
   const width = actions.length * actionWidth
 
   const close = () => setOffset(0)
@@ -49,9 +49,9 @@ export function SwipeRow({
   const open = offset > 0
 
   return (
-    <div className="group/swipe relative isolate flex overflow-hidden" data-open={open ? '' : undefined}>
+    <div className="group/swipe relative isolate flex select-none overflow-hidden" data-open={open ? '' : undefined}>
       <div
-        className="relative z-10 min-w-0 bg-white transition-[width] duration-200 ease-out"
+        className="relative z-10 min-w-0 select-none bg-white transition-[width] duration-200 ease-out"
         style={{ width: `calc(100% - ${offset}px)`, touchAction: 'pan-y' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
