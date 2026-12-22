@@ -1,5 +1,5 @@
 import { categoryLabelKey, laborTypeLabelKey } from './enums'
-import { balance, totalExpenses, totalIncome } from './calc'
+import { balance, isOverdue, totalExpenses, totalIncome } from './calc'
 import type { AppData, Preferences } from './types'
 
 export function buildJsonExport(data: AppData, prefs: Preferences, now = new Date()): string {
@@ -52,7 +52,7 @@ export function buildJsonExport(data: AppData, prefs: Preferences, now = new Dat
         isPaid: invoice.isPaid,
         clientName: invoice.clientName,
         createdDate: new Date(invoice.createdDate).toISOString(),
-        isOverdue: !invoice.isPaid && invoice.dueDate < Date.now(),
+        isOverdue: isOverdue(invoice, now.getTime()),
         projectID: invoice.projectId ? invoice.projectId.toUpperCase() : null,
         projectName: project?.name ?? null,
       }

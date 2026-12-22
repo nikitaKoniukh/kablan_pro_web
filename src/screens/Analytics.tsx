@@ -22,7 +22,8 @@ const PERIODS: { id: DashPeriod; label: string }[] = [
 
 function toAnalyticsPeriod(period: DashPeriod): AnalyticsPeriod {
   if (period === '1M') return '30D'
-  if (period === '3M' || period === '6M') return period === '3M' ? '90D' : '1Y'
+  if (period === '3M') return '90D'
+  if (period === '6M') return '6M'
   if (period === '1Y') return '1Y'
   return 'All'
 }
@@ -32,9 +33,7 @@ export function AnalyticsScreen() {
   const store = useStore()
   const [period, setPeriod] = useState<DashPeriod>('1Y')
   const stats = useMemo(() => {
-    const built = buildAnalytics(toAnalyticsPeriod(period), store.data.projects, store.data.expenses, store.data.invoices)
-    if (period !== '6M') return built
-    return { ...built, monthlyTrend: built.monthlyTrend.slice(-6) }
+    return buildAnalytics(toAnalyticsPeriod(period), store.data.projects, store.data.expenses, store.data.invoices)
   }, [period, store.data])
   const maxStatus = Math.max(1, stats.totalIncome, stats.pendingIncome, stats.overdueAmount)
 

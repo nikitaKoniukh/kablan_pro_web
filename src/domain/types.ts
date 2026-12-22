@@ -3,7 +3,7 @@ export type LaborType = 'HOURLY' | 'DAILY' | 'SUBCONTRACTOR'
 export type LanguageCode = 'en' | 'he' | 'ru'
 export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'ILS' | 'RUB' | 'JPY' | 'CAD' | 'AUD'
 export type InvoiceFilter = 'all' | 'paid' | 'unpaid' | 'overdue'
-export type AnalyticsPeriod = '7D' | '30D' | '90D' | '1Y' | 'All'
+export type AnalyticsPeriod = '7D' | '30D' | '90D' | '6M' | '1Y' | 'All'
 export type AppTab = 'projects' | 'expenses' | 'invoices' | 'labor' | 'clients' | 'analytics' | 'settings'
 
 export interface Project {

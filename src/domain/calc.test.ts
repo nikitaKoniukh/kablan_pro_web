@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, budgetUtilization, categoryTotals, isOverdue, profitMargin, remainingBudgetDisplay, totalExpenses, totalIncome } from './calc'
+import { balance, budgetUtilization, categoryTotals, isOverdue, parseCurrencyInput, profitMargin, remainingBudgetDisplay, totalExpenses, totalIncome } from './calc'
 import { canCreateProject, canCreateWorker } from './freeTier'
 import type { Expense, Invoice, Project } from './types'
 
@@ -48,8 +48,18 @@ describe('project calculations', () => {
   })
 
   it('marks unpaid invoices overdue after the due date', () => {
-    expect(isOverdue(invoices[1], 2)).toBe(true)
-    expect(isOverdue(invoices[0], 2)).toBe(false)
+    const due = new Date(2026, 5, 10, 9, 0, 0, 0).getTime()
+    const unpaid = { ...invoices[1], dueDate: due }
+    expect(isOverdue(unpaid, new Date(2026, 5, 11, 0, 0, 0, 1).getTime())).toBe(true)
+    expect(isOverdue({ ...invoices[0], dueDate: due }, new Date(2026, 5, 11).getTime())).toBe(false)
+  })
+
+  it('keeps an unpaid invoice pending through the due date', () => {
+    const dueToday = new Date(2026, 11, 22, 8, 0, 0, 0).getTime()
+    const unpaid = { ...invoices[1], dueDate: dueToday }
+    expect(isOverdue(unpaid, new Date(2026, 11, 22, 23, 59, 59, 0).getTime())).toBe(false)
+    expect(isOverdue(unpaid, new Date(2026, 11, 21, 18, 0, 0, 0).getTime())).toBe(false)
+    expect(isOverdue(unpaid, new Date(2026, 11, 23, 0, 0, 0, 0).getTime())).toBe(true)
   })
 
   it('groups project expenses by category and drops empty categories', () => {
@@ -57,6 +67,25 @@ describe('project calculations', () => {
       { category: 'MATERIALS', amount: 250, color: '#007AFF' },
     ])
     expect(categoryTotals([])).toEqual([])
+  })
+})
+
+describe('parseCurrencyInput', () => {
+  it('parses grouped thousands and mixed decimal separators', () => {
+    expect(parseCurrencyInput('1,250.50')).toBe(1250.5)
+    expect(parseCurrencyInput('1,250')).toBe(1250)
+    expect(parseCurrencyInput('1.250,50')).toBe(1250.5)
+    expect(parseCurrencyInput('12,50')).toBe(12.5)
+    expect(parseCurrencyInput('7,5')).toBe(7.5)
+    expect(parseCurrencyInput('₪ 1,000')).toBe(1000)
+  })
+
+  it('rejects invalid, negative, and empty currency strings', () => {
+    expect(parseCurrencyInput('')).toBeNull()
+    expect(parseCurrencyInput('abc')).toBeNull()
+    expect(parseCurrencyInput('-12.5')).toBeNull()
+    expect(parseCurrencyInput('1,25,000')).toBeNull()
+    expect(parseCurrencyInput('NaN')).toBeNull()
   })
 })
 

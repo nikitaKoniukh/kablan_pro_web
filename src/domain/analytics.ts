@@ -7,6 +7,7 @@ export function periodStart(period: AnalyticsPeriod, now = Date.now()): number |
   if (period === '7D') date.setDate(date.getDate() - 7)
   else if (period === '30D') date.setDate(date.getDate() - 30)
   else if (period === '90D') date.setDate(date.getDate() - 90)
+  else if (period === '6M') date.setMonth(date.getMonth() - 6)
   else if (period === '1Y') date.setFullYear(date.getFullYear() - 1)
   else return null
   return date.getTime()
@@ -39,8 +40,8 @@ export function buildAnalytics(
   const topProjects = [...projects]
     .map((project) => ({
       project,
-      income: totalIncome(project.id, invoices),
-      expenses: totalExpenses(project.id, expenses),
+      income: totalIncome(project.id, filteredInvoices),
+      expenses: totalExpenses(project.id, filteredExpenses),
     }))
     .filter((item) => item.income > 0 || item.expenses > 0)
     .sort((a, b) => b.income - a.income)

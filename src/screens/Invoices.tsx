@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
-import { invoiceStatus } from '../domain/calc'
+import { invoiceStatus, parseCurrencyInput } from '../domain/calc'
 import { deleteInvoiceDoc, ensureClientByName, saveInvoice } from '../data/repo'
 import type { Invoice, InvoiceFilter } from '../domain/types'
 import { MoreHorizontal } from 'lucide-react'
@@ -21,7 +21,9 @@ export function InvoicesScreen() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<InvoiceFilter>('all')
   const [creating, setCreating] = useState(false)
-  const [selected, setSelected] = useState<Invoice | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Invoice | null>(null)
+  const selected = selectedId ? store.data.invoices.find((item) => item.id === selectedId) ?? null : null
 
   useEffect(() => {
     if (feedback.createKind === 'invoice') {
@@ -32,8 +34,7 @@ export function InvoicesScreen() {
 
   useEffect(() => {
     if (route?.startsWith('invoice:')) {
-      const invoice = store.data.invoices.find((item) => item.id === route.slice(8))
-      if (invoice) setSelected(invoice)
+      setSelectedId(route.slice(8))
     }
   }, [route, store.data.invoices])
 
@@ -47,7 +48,7 @@ export function InvoicesScreen() {
   }).sort((a, b) => b.createdDate - a.createdDate), [store.data.invoices, query, filter])
 
   const closeSelected = () => {
-    setSelected(null)
+    setSelectedId(null)
     if (route?.startsWith('invoice:')) store.popToRoot()
   }
 
@@ -78,7 +79,7 @@ export function InvoicesScreen() {
             return (
               <div key={invoice.id} className="overflow-hidden rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
                 <SwipeRow
-                  onOpen={() => setSelected(invoice)}
+                  onOpen={() => setSelectedId(invoice.id)}
                   actions={[
                     ...(!invoice.isPaid ? [{
                       key: 'paid',
@@ -94,10 +95,7 @@ export function InvoicesScreen() {
                       key: 'delete',
                       label: t('action.delete'),
                       tone: 'expense' as const,
-                      onClick: () => {
-                        void deleteInvoiceDoc(store.user!.uid, invoice.id)
-                        feedback.showUndo(t('web.invoiceDeleted'), t('web.undo'), () => { void saveInvoice(store.user!.uid, invoice) })
-                      },
+                      onClick: () => setPendingDelete(invoice),
                     },
                   ]}
                 >
@@ -122,6 +120,17 @@ export function InvoicesScreen() {
       </Content>
       {creating ? <InvoiceForm onClose={() => setCreating(false)} /> : null}
       {selected ? <InvoiceSheet invoice={selected} onClose={closeSelected} /> : null}
+      {pendingDelete ? (
+        <Confirm
+          message={t('Are you sure you want to delete this invoice?')}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            void deleteInvoiceDoc(store.user!.uid, pendingDelete.id)
+            feedback.showUndo(t('web.invoiceDeleted'), t('web.undo'), () => { void saveInvoice(store.user!.uid, pendingDelete) })
+            setPendingDelete(null)
+          }}
+        />
+      ) : null}
     </Screen>
   )
 }
@@ -179,7 +188,8 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
   const [dueDate, setDueDate] = useState(toDateInput(invoice?.dueDate ?? addDays(Date.now(), 30)))
   const [isPaid, setIsPaid] = useState(invoice?.isPaid ?? false)
   const [projectId, setProjectId] = useState(invoice?.projectId ?? lockedProjectId ?? '')
-  const valid = clientName.trim() && Number(amount.replace(',', '.')) > 0
+  const amountValue = parseCurrencyInput(amount)
+  const valid = Boolean(clientName.trim() && amountValue != null && amountValue > 0)
   return (
     <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
@@ -211,11 +221,12 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
     </Sheet>
   )
   async function save() {
+    if (!valid || amountValue == null) return
     try {
       if (!invoice) await ensureClientByName(store.user!.uid, clientName.trim(), store.data)
       await saveInvoice(store.user!.uid, {
         id: invoice?.id ?? newId(),
-        amount: Number(amount.replace(',', '.')),
+        amount: amountValue,
         dueDate: fromDateInput(dueDate),
         isPaid,
         clientName: clientName.trim(),
