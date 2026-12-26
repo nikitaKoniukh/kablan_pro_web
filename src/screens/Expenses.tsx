@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, Confirm, Content, DateField, EmptyState, Field, MultiDatePicker, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { EXPENSE_CATEGORIES, categoryLabelKey, endOfDay, fromDateInput, newId, startOfDay, toDateInput, usesQuantity } from '../domain/enums'
-import { effectiveRate, parseCurrencyInput, supportsDaily, supportsHourly } from '../domain/calc'
+import { effectiveRate, expenseAmountInput, isExpenseRefund, parseCurrencyInput, positiveDecimalInput, signedExpenseAmount, supportsDaily, supportsHourly } from '../domain/calc'
 import { deleteExpenseDoc, saveExpense, uploadReceipt } from '../data/repo'
 import { scanFile } from '../data/ocr'
 import { guessCategoryFromDescription } from '../domain/ocrParser'
 import type { Expense, ExpenseCategory, LaborType } from '../domain/types'
 import { Filter, MoreHorizontal, ScanLine } from 'lucide-react'
 import { Button, Card, Input, Money, Select, Textarea } from '../ui/primitives'
-import { ReceiptThumb } from '../ui/visuals'
+import { ExpenseBadges, ReceiptThumb } from '../ui/visuals'
 import { SegmentedControl } from '../ui/controls'
 import { SwipeRow } from '../ui/swipe'
 import { useFeedback } from '../ui/feedback'
@@ -95,7 +95,7 @@ export function ExpensesScreen() {
         {store.data.expenses.length > 0 && !filtered.length ? <EmptyState title={t('No matching expenses')} action={query || category !== 'ALL' || start || end ? t('web.resetFilters') : undefined} onAction={() => { setQuery(''); setCategory('ALL'); setStart(''); setEnd('') }} /> : null}
         {groups.map(([day, items]) => (
           <Card key={day} className="mb-3 overflow-hidden p-0">
-            <div className="flex justify-between gap-3 border-b border-line-soft bg-canvas px-4 py-3"><strong>{dayHeader(day, store.locale, t)}</strong><Money>{store.money(items.reduce((sum, item) => sum + item.amount, 0))}</Money></div>
+            <div className="flex justify-between gap-3 border-b border-line-soft bg-canvas px-4 py-3"><strong>{dayHeader(day, store.locale, t)}</strong><Money amount={items.reduce((sum, item) => sum + item.amount, 0)}>{store.money(items.reduce((sum, item) => sum + item.amount, 0))}</Money></div>
             {items.map((expense) => {
               const project = store.data.projects.find((item) => item.id === expense.projectId)
               return (
@@ -115,7 +115,10 @@ export function ExpensesScreen() {
                       <strong className="block truncate">{expense.descriptionText}</strong>
                       <span className="text-sm text-muted">{project?.name ?? t('expense.none')} · {t(categoryLabelKey(expense.category))}</span>
                     </span>
-                    <Money>{store.money(expense.amount)}</Money>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <Money amount={expense.amount}>{store.money(expense.amount)}</Money>
+                      <ExpenseBadges expense={expense} />
+                    </span>
                   </div>
                 </SwipeRow>
               )
@@ -177,7 +180,8 @@ function ExpenseSheet({ expense, onClose }: { expense: Expense; onClose: () => v
     <>
       <Sheet title={t('expense.details')} onClose={onClose} actions={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>}>
         <div className="flex flex-col gap-3">
-          <Money className="text-3xl font-bold">{store.money(expense.amount)}</Money>
+          <Money className="text-3xl font-bold" amount={expense.amount}>{store.money(expense.amount)}</Money>
+          <ExpenseBadges expense={expense} />
           <div>{expense.descriptionText}</div>
           <div>{t(categoryLabelKey(expense.category))}</div>
           <div>{new Date(expense.date).toLocaleDateString(store.locale)}</div>
@@ -208,14 +212,15 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
   const { t } = useTranslation()
   const store = useStore()
   const feedback = useFeedback()
+  const [refund, setRefund] = useState(Boolean(expense && isExpenseRefund(expense)))
   const [category, setCategory] = useState<ExpenseCategory>(expense?.category ?? 'MATERIALS')
-  const [amount, setAmount] = useState(expense ? String(expense.amount) : '')
+  const [amount, setAmount] = useState(expense ? expenseAmountInput(expense.amount) : '')
   const [description, setDescription] = useState(expense?.descriptionText ?? '')
   const [date, setDate] = useState(toDateInput(expense?.date ?? Date.now()))
   const [selectedProject, setSelectedProject] = useState(expense?.projectId ?? projectId ?? '')
   const [workerId, setWorkerId] = useState(expense?.workerId ?? '')
   const [laborType, setLaborType] = useState<LaborType>(expense?.laborTypeSnapshot ?? 'HOURLY')
-  const [units, setUnits] = useState(expense?.unitsWorked != null ? String(expense.unitsWorked) : '')
+  const [units, setUnits] = useState(expense?.unitsWorked != null ? String(Math.abs(expense.unitsWorked)) : '')
   const [notes, setNotes] = useState(expense?.notes ?? '')
   const [days, setDays] = useState<string[]>([])
   const worker = store.data.workers.find((item) => item.id === workerId)
@@ -232,10 +237,18 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
       ? days.length > 0 && perDayAmount != null && Number.isFinite(perDayAmount) && perDayAmount > 0
       : amountValue > 0 && (!units.trim() || (parsedUnits != null && parsedUnits > 0)))
     : Boolean(description.trim()) && amountValue > 0
+  const title = expense
+    ? (refund ? t('expense.editRefundTitle') : t('Edit Expense'))
+    : (refund ? t('expense.newRefundTitle') : t('expense.newTitle'))
 
   return (
-    <Sheet title={expense ? t('Edit Expense') : t('expense.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
+    <Sheet title={title} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
+        <SegmentedControl
+          value={refund ? 'refund' : 'expense'}
+          onChange={(value) => setRefund(value === 'refund')}
+          options={[{ id: 'expense', label: t('expense.kind.expense') }, { id: 'refund', label: t('expense.kind.refund') }]}
+        />
         <Field label={t('expense.category')}>
           <Select value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
             {EXPENSE_CATEGORIES.map((item) => <option key={item} value={item}>{t(categoryLabelKey(item))}</option>)}
@@ -268,9 +281,10 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
             {worker && usesQuantity(laborType) && laborType !== 'DAILY' ? (
               <Field label={t('labor.hoursWorked')}>
                 <Input inputMode="decimal" value={units} onChange={(e) => {
-                  setUnits(e.target.value)
+                  const next = positiveDecimalInput(e.target.value)
+                  setUnits(next)
                   const rate = effectiveRate(worker, laborType)
-                  const parsed = parseCurrencyInput(e.target.value)
+                  const parsed = parseCurrencyInput(next)
                   if (rate && parsed != null && parsed > 0) setAmount(String(rate * parsed))
                 }} />
               </Field>
@@ -281,7 +295,7 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
         ) : (
           <Field label={t('expense.description')}><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         )}
-        <Field label={t('expense.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label={t('expense.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(positiveDecimalInput(e.target.value))} /></Field>
         {!multiDay ? <Field label={t('expense.date')}><DateField value={date} onChange={setDate} /></Field> : null}
         <Field label={t('expense.projectOptional')}>
           <Select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)}>
@@ -302,7 +316,7 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
         if (!Number.isFinite(daily) || daily <= 0) return
         for (const day of days) {
           await saveExpense(store.user!.uid, {
-            id: newId(), category: 'LABOR', amount: daily, descriptionText: worker.workerName, date: fromDateInput(day),
+            id: newId(), category: 'LABOR', amount: signedExpenseAmount(daily, refund), descriptionText: worker.workerName, date: fromDateInput(day),
             projectId: selectedProject || null, workerId: worker.id, unitsWorked: 1, laborTypeSnapshot: 'DAILY', notes: notes || null, receiptImageUri: null, lastModified: Date.now(),
           })
         }
@@ -312,7 +326,7 @@ export function ExpenseForm({ expense, projectId, onClose }: { expense?: Expense
         await saveExpense(store.user!.uid, {
           id: expense?.id ?? newId(),
           category,
-          amount: amountValue,
+          amount: signedExpenseAmount(amountValue, refund),
           descriptionText: category === 'LABOR' ? (worker?.workerName ?? description) : description.trim(),
           date: fromDateInput(date),
           projectId: selectedProject || null,
@@ -380,7 +394,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-3">
           <p>{t('scan.reviewHint')}</p>
           <img className="max-h-80 w-full rounded-2xl object-contain" src={review.preview} alt="" />
-          <Field label={t('expense.amount')}><Input value={review.amount} onChange={(e) => setReview({ ...review, amount: e.target.value })} /></Field>
+          <Field label={t('expense.amount')}><Input inputMode="decimal" value={review.amount} onChange={(e) => setReview({ ...review, amount: positiveDecimalInput(e.target.value) })} /></Field>
           <Field label={t('expense.description')}><Input value={review.description} onChange={(e) => setReview({ ...review, description: e.target.value })} /></Field>
           <Field label={t('expense.date')}><DateField value={review.date} onChange={(date) => setReview({ ...review, date })} /></Field>
           <Field label={t('expense.category')}>

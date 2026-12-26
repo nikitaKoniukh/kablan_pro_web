@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildReminders } from './notificationRules'
-import type { Invoice, Preferences } from './types'
+import type { Expense, Invoice, Preferences, Project } from './types'
 
 const prefs: Preferences = {
   languageCode: 'en',
@@ -55,5 +55,44 @@ describe('invoice reminders', () => {
       now,
     )
     expect(reminders).toEqual([])
+  })
+})
+
+describe('budget reminders', () => {
+  const project: Project = {
+    id: 'p1',
+    name: 'Site',
+    clientName: 'Dana',
+    budget: 1000,
+    createdDate: now,
+    endDate: null,
+    isActive: true,
+    notes: '',
+    lastModified: now,
+  }
+  const budgetPrefs: Preferences = { ...prefs, budgetWarningsEnabled: true, invoiceRemindersEnabled: false, overdueAlertsEnabled: false }
+
+  function expense(id: string, amount: number): Expense {
+    return {
+      id,
+      category: 'MATERIALS',
+      amount,
+      descriptionText: 'Wood',
+      date: now,
+      projectId: 'p1',
+      workerId: null,
+      unitsWorked: null,
+      laborTypeSnapshot: null,
+      notes: null,
+      receiptImageUri: null,
+      lastModified: now,
+    }
+  }
+
+  it('drops a budget warning after an expense refund brings spend back under 80%', () => {
+    const over = buildReminders(budgetPrefs, [project], [expense('e1', 850)], [], (amount) => String(amount), now)
+    expect(over.map((item) => item.kind)).toEqual(['budget80'])
+    const afterRefund = buildReminders(budgetPrefs, [project], [expense('e1', 850), expense('e2', -100)], [], (amount) => String(amount), now)
+    expect(afterRefund).toEqual([])
   })
 })

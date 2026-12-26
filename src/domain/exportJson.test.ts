@@ -71,6 +71,35 @@ describe('export', () => {
     expect(text).toContain('₪-60')
   })
 
+  it('exports negative expense refunds in JSON totals and project text', () => {
+    const withRefunds: AppData = {
+      ...data,
+      expenses: [
+        { id: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', category: 'MATERIALS', amount: 80, descriptionText: 'Wood', date: 1, projectId: data.projects[0].id, workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: null, lastModified: 1 },
+        { id: 'ffffffff-ffff-ffff-ffff-ffffffffffff', category: 'MATERIALS', amount: -30, descriptionText: 'Returned wood', date: 2, projectId: data.projects[0].id, workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: null, lastModified: 1 },
+      ],
+    }
+    const json = JSON.parse(buildJsonExport(withRefunds, prefs, new Date('2026-12-21T10:00:00Z')))
+    expect(json.projects[0].totalExpenses).toBe(50)
+    expect(json.projects[0].balance).toBe(-50)
+    expect(json.expenses.map((item: { amount: number }) => item.amount)).toEqual([80, -30])
+
+    const text = generateProjectExportText({
+      project: data.projects[0],
+      expenses: withRefunds.expenses,
+      invoices: [],
+      includeExpenses: true,
+      includeInvoices: false,
+      formatMoney: (amount) => `₪${amount}`,
+      formatDate: () => '21 Dec 2026',
+      formatDateTime: () => '21 December 2026 at 12:00',
+      now: 0,
+    })
+    expect(text).toContain('Total Expenses: ₪50')
+    expect(text).toContain('Materials REFUND')
+    expect(text).toContain('₪-30')
+  })
+
   it('builds the iOS project text report', () => {
     const text = generateProjectExportText({
       project: data.projects[0],

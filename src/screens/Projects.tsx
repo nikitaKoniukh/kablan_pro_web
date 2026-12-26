@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
-import { balance, budgetUtilization, categoryTotals, invoiceNeedsAttention, parseCurrencyInput, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
+import { balance, budgetUtilization, categoryTotals, displayUtilization, invoiceNeedsAttention, parseCurrencyInput, positiveDecimalInput, progressShare, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
 import { buildAnalytics } from '../domain/analytics'
 import { generateProjectExportText } from '../domain/projectExport'
 import { deleteProjectCascade, ensureClientByName, saveInvoice, saveProject } from '../data/repo'
@@ -14,7 +14,7 @@ import type { Invoice, Project } from '../domain/types'
 import { categoryLabelKey } from '../domain/enums'
 import { IncomeExpenseChart } from '../ui/charts'
 import { Badge, Button, Card, Input, Money, presentMoney, ProgressBar, Select, Textarea } from '../ui/primitives'
-import { Initials, InvoiceBadges, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
+import { ExpenseBadges, Initials, InvoiceBadges, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
 import { PeriodPicker, SegmentedControl, Toggle, TrendPill } from '../ui/controls'
 import { useFeedback } from '../ui/feedback'
 
@@ -169,7 +169,10 @@ export function ProjectsScreen() {
                 <button key={expense.id} type="button" className="flex w-full items-center gap-3 py-2 text-start active:scale-[0.98]" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
                   <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
                   <span className="min-w-0 flex-1 truncate text-sm">{expense.descriptionText}</span>
-                  <Money className="text-sm">{store.money(expense.amount)}</Money>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <Money className="text-sm" amount={expense.amount}>{store.money(expense.amount)}</Money>
+                    <ExpenseBadges expense={expense} />
+                  </span>
                 </button>
               ))}
             </Card>
@@ -245,7 +248,7 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
   const { t } = useTranslation()
   const store = useStore()
   const spent = totalExpenses(project.id, store.data.expenses)
-  const util = budgetUtilization(project, store.data.expenses)
+  const util = displayUtilization(budgetUtilization(project, store.data.expenses))
   return (
     <button type="button" className="overflow-hidden rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white text-start shadow-[0_10px_28px_rgba(15,23,42,0.05)] transition duration-200 active:scale-[0.98]" onClick={onOpen}>
       <ProjectCover id={project.id} title={project.name} className="h-36 w-full" />
@@ -262,7 +265,7 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
           <div className="mt-3">
             <div className="mb-1 text-xs text-muted">{t('Budget Utilization')}</div>
             <div className="mb-1 flex items-center justify-between gap-2 text-sm">
-              <span><Money>{store.money(spent)}</Money> <span className="text-muted">/ <Money>{store.money(project.budget)}</Money></span></span>
+              <span><Money amount={spent}>{store.money(spent)}</Money> <span className="text-muted">/ <Money>{store.money(project.budget)}</Money></span></span>
               <span className="bidi-isolate font-semibold" dir="ltr">{Math.round(util)}%</span>
             </div>
             <ProgressBar value={util} color={utilColor(util)} />
@@ -292,7 +295,7 @@ function ProjectSheet({ project, onClose }: { project: Project; onClose: () => v
           <Money className="text-3xl font-bold">{store.money(income - spent)}</Money>
           <div className="flex justify-between gap-3 text-sm">
             <span>{t('dashboard.income')}: <Money className={income < 0 ? 'text-expense' : 'text-income'} amount={income}>{store.money(income)}</Money></span>
-            <span>{t('dashboard.expenses')}: <Money className="text-expense">{store.money(spent)}</Money></span>
+            <span>{t('dashboard.expenses')}: <Money className="text-expense" amount={spent}>{store.money(spent)}</Money></span>
           </div>
           <div>{t('Budget')}: <Money>{store.money(project.budget)}</Money></div>
           <Button type="button" onClick={() => { onClose(); store.push(`project:${project.id}`) }}>{t('web.openProject')}</Button>
@@ -359,7 +362,7 @@ function ProjectDetail({ project }: { project: Project }) {
   const categoryTotal = categories.reduce((sum, item) => sum + item.amount, 0)
   const spent = totalExpenses(project.id, store.data.expenses)
   const income = totalIncome(project.id, store.data.invoices)
-  const util = budgetUtilization(project, store.data.expenses)
+  const util = displayUtilization(budgetUtilization(project, store.data.expenses))
   const client = store.data.clients.find((item) => item.name === project.clientName)
   const paidCount = invoices.filter((item) => item.isPaid).length
 
@@ -386,7 +389,7 @@ function ProjectDetail({ project }: { project: Project }) {
               </div>
               <div className="rounded-2xl bg-expense-soft px-3 py-2">
                 <div className="text-xs text-muted">{t('dashboard.expenses')}</div>
-                <Money className="font-semibold text-expense">{store.money(spent)}</Money>
+                <Money className="font-semibold text-expense" amount={spent}>{store.money(spent)}</Money>
               </div>
             </div>
             <div className={spent > project.budget ? 'text-expense' : ''}>{t('Remaining')}: <Money>{store.money(remainingBudgetDisplay(project, store.data.expenses))}</Money></div>
@@ -413,9 +416,12 @@ function ProjectDetail({ project }: { project: Project }) {
                 <div key={item.category} className="mt-2 flex flex-col gap-1">
                   <div className="flex justify-between text-sm">
                     <span>{t(categoryLabelKey(item.category))}</span>
-                    <Money>{store.money(item.amount)} <span className="bidi-isolate" dir="ltr">({Math.round((item.amount / categoryTotal) * 100)}%)</span></Money>
+                    <span className="flex items-center gap-1">
+                      <Money amount={item.amount}>{store.money(item.amount)}</Money>
+                      <span className="bidi-isolate" dir="ltr">({Math.round(Math.max(0, progressShare(item.amount, categoryTotal)))}%)</span>
+                    </span>
                   </div>
-                  <ProgressBar value={categoryTotal ? (item.amount / categoryTotal) * 100 : 0} />
+                  <ProgressBar value={Math.max(0, progressShare(item.amount, categoryTotal))} />
                 </div>
               ))}
             </Card>
@@ -434,7 +440,7 @@ function ProjectDetail({ project }: { project: Project }) {
           <Card>
             <div className="mb-2 flex items-center justify-between gap-2">
               <strong>{t('expense.title')}</strong>
-              <Money className="text-expense">{store.money(spent)}</Money>
+              <Money className="text-expense" amount={spent}>{store.money(spent)}</Money>
               <Button variant="icon" type="button" onClick={() => setAddingExpense(true)}><Plus className="h-4 w-4" /></Button>
             </div>
             {!expenses.length ? <button className="text-brand" type="button" onClick={() => setAddingExpense(true)}>{t('Add First Expense')}</button> : null}
@@ -442,7 +448,10 @@ function ProjectDetail({ project }: { project: Project }) {
               <button key={expense.id} className="flex w-full items-center gap-3 border-b border-line-soft py-3 text-start last:border-0 active:scale-[0.98]" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
                 <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
                 <span className="min-w-0 flex-1 truncate">{expense.descriptionText}</span>
-                <Money>{store.money(expense.amount)}</Money>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <Money amount={expense.amount}>{store.money(expense.amount)}</Money>
+                  <ExpenseBadges expense={expense} />
+                </span>
               </button>
             ))}
           </Card>
@@ -539,7 +548,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
             </div>
           </details>
         ) : null}
-        <Field label={t('project.budget')}><Input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
+        <Field label={t('project.budget')}><Input inputMode="decimal" value={budget} onChange={(e) => setBudget(positiveDecimalInput(e.target.value))} /></Field>
         {project && budgetValue < spent ? <p className="text-amber-700">{t('New budget is less than current expenses ({{a1}})', { a1: presentMoney(store.money(spent)) })}</p> : null}
         <Toggle checked={hasEnd} onChange={setHasEnd} label={t('End Date')} />
         {hasEnd ? <Field label={t('End Date')}><DateField value={endDate} onChange={setEndDate} /></Field> : null}
