@@ -23,7 +23,7 @@ export function buildReminders(
   const reminders: InAppReminder[] = []
 
   for (const invoice of invoices) {
-    if (invoice.isPaid) continue
+    if (invoice.isPaid || invoice.amount < 0) continue
     if (prefs.invoiceRemindersEnabled) {
       const reminderAt = addDays(startOfDay(invoice.dueDate), -3)
       if (now >= reminderAt && now < invoice.dueDate) {

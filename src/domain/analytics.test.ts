@@ -57,4 +57,31 @@ describe('analytics periods', () => {
     expect(year.topProjects[0].income).toBe(1500)
     expect(all.topProjects).toHaveLength(2)
   })
+
+  it('lets paid zikui reduce income and ignores unpaid zikui in overdue and pending totals', () => {
+    const withZikui: Invoice[] = [
+      ...invoices,
+      { id: 'i-zikui-paid', amount: -200, dueDate: monthsAgo(1), isPaid: true, clientName: 'Dana', createdDate: monthsAgo(2), projectId: 'recent', lastModified: now },
+      { id: 'i-zikui-unpaid', amount: -75, dueDate: monthsAgo(8), isPaid: false, clientName: 'Dana', createdDate: monthsAgo(2), projectId: 'recent', lastModified: now },
+    ]
+    const six = buildAnalytics('6M', projects, expenses, withZikui, now)
+    expect(six.totalIncome).toBe(300)
+    expect(six.netBalance).toBe(100)
+    expect(six.pendingIncome).toBe(90)
+    expect(six.overdueAmount).toBe(0)
+    expect(six.topProjects.find((item) => item.project.id === 'recent')?.income).toBe(300)
+    const recentMonth = six.monthlyTrend.find((point) => point.income === 300)
+    expect(recentMonth).toBeTruthy()
+  })
+
+  it('keeps a project with only paid zikui in topProjects and can produce a negative month', () => {
+    const zikuiOnly: Invoice[] = [
+      { id: 'i-zikui-only', amount: -500, dueDate: monthsAgo(1), isPaid: true, clientName: 'Dana', createdDate: monthsAgo(2), projectId: 'recent', lastModified: now },
+    ]
+    const six = buildAnalytics('6M', projects, [], zikuiOnly, now)
+    expect(six.totalIncome).toBe(-500)
+    expect(six.topProjects.map((item) => item.project.id)).toEqual(['recent'])
+    expect(six.topProjects[0].income).toBe(-500)
+    expect(six.monthlyTrend.some((point) => point.income < 0)).toBe(true)
+  })
 })

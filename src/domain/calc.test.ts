@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, budgetUtilization, categoryTotals, isOverdue, parseCurrencyInput, profitMargin, remainingBudgetDisplay, totalExpenses, totalIncome } from './calc'
+import { balance, budgetUtilization, categoryTotals, invoiceAmountInput, invoiceNeedsAttention, invoiceStatus, isOverdue, isZikui, parseCurrencyInput, profitMargin, remainingBudgetDisplay, signedInvoiceAmount, totalExpenses, totalIncome } from './calc'
 import { canCreateProject, canCreateWorker } from './freeTier'
 import type { Expense, Invoice, Project } from './types'
 
@@ -60,6 +60,37 @@ describe('project calculations', () => {
     expect(isOverdue(unpaid, new Date(2026, 11, 22, 23, 59, 59, 0).getTime())).toBe(false)
     expect(isOverdue(unpaid, new Date(2026, 11, 21, 18, 0, 0, 0).getTime())).toBe(false)
     expect(isOverdue(unpaid, new Date(2026, 11, 23, 0, 0, 0, 0).getTime())).toBe(true)
+  })
+
+  it('subtracts paid zikui invoices from income, balance, and profit margin', () => {
+    const withZikui: Invoice[] = [
+      ...invoices,
+      { id: 'z1', amount: -150, dueDate: 1, isPaid: true, clientName: 'Dana', createdDate: 1, projectId: 'p1', lastModified: 1 },
+      { id: 'z2', amount: -50, dueDate: 1, isPaid: false, clientName: 'Dana', createdDate: 1, projectId: 'p1', lastModified: 1 },
+    ]
+    expect(totalIncome('p1', withZikui)).toBe(250)
+    expect(balance('p1', expenses, withZikui)).toBe(0)
+    expect(profitMargin('p1', expenses, withZikui)).toBe(0)
+  })
+
+  it('never marks a zikui invoice overdue, even when unpaid and past due', () => {
+    const due = new Date(2026, 5, 10, 9, 0, 0, 0).getTime()
+    const unpaidZikui: Invoice = { id: 'z1', amount: -80, dueDate: due, isPaid: false, clientName: 'Dana', createdDate: 1, projectId: 'p1', lastModified: 1 }
+    const later = new Date(2026, 5, 20, 12, 0, 0, 0).getTime()
+    expect(isZikui(unpaidZikui)).toBe(true)
+    expect(isOverdue(unpaidZikui, later)).toBe(false)
+    expect(invoiceStatus(unpaidZikui, later)).toBe('pending')
+    expect(invoiceNeedsAttention(unpaidZikui, later)).toBe(false)
+    expect(invoiceNeedsAttention({ ...invoices[1], dueDate: due }, later)).toBe(true)
+  })
+
+  it('stores zikui amounts as negative values while the form keeps a positive input', () => {
+    expect(signedInvoiceAmount(1250.5, true)).toBe(-1250.5)
+    expect(signedInvoiceAmount(1250.5, false)).toBe(1250.5)
+    expect(signedInvoiceAmount(-40, true)).toBe(-40)
+    expect(invoiceAmountInput(-400)).toBe('400')
+    expect(invoiceAmountInput(400)).toBe('400')
+    expect(parseCurrencyInput('-400')).toBeNull()
   })
 
   it('groups project expenses by category and drops empty categories', () => {

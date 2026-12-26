@@ -35,7 +35,7 @@ export function AnalyticsScreen() {
   const stats = useMemo(() => {
     return buildAnalytics(toAnalyticsPeriod(period), store.data.projects, store.data.expenses, store.data.invoices)
   }, [period, store.data])
-  const maxStatus = Math.max(1, stats.totalIncome, stats.pendingIncome, stats.overdueAmount)
+  const maxStatus = Math.max(1, Math.abs(stats.totalIncome), Math.abs(stats.pendingIncome), Math.abs(stats.overdueAmount))
 
   return (
     <Screen>
@@ -43,7 +43,7 @@ export function AnalyticsScreen() {
       <Content>
         <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Card className="flex min-w-0 flex-col gap-2 p-3"><div className="text-[13px] text-muted">{t('analytics.netBalance')}</div><Money className={`block truncate text-lg font-bold ${stats.netBalance >= 0 ? 'text-income' : 'text-expense'}`}>{store.money(stats.netBalance)}</Money><div className="flex justify-end"><Sparkline data={stats.monthlyTrend.map((point) => point.income - point.expenses)} color="#2563EB" /></div></Card>
-          <Card className="flex min-w-0 flex-col gap-2 p-3"><div className="text-[13px] text-muted">{t('analytics.income')}</div><Money className="block truncate text-lg font-bold text-income">{store.money(stats.totalIncome)}</Money><div className="flex justify-end"><Sparkline data={stats.monthlyTrend.map((point) => point.income)} color="#10B981" /></div></Card>
+          <Card className="flex min-w-0 flex-col gap-2 p-3"><div className="text-[13px] text-muted">{t('analytics.income')}</div><Money className={`block truncate text-lg font-bold ${stats.totalIncome < 0 ? 'text-expense' : 'text-income'}`} amount={stats.totalIncome}>{store.money(stats.totalIncome)}</Money><div className="flex justify-end"><Sparkline data={stats.monthlyTrend.map((point) => point.income)} color="#10B981" /></div></Card>
           <Card className="flex min-w-0 flex-col gap-2 p-3"><div className="text-[13px] text-muted">{t('analytics.expenses')}</div><Money className="block truncate text-lg font-bold text-expense">{store.money(stats.totalExpenses)}</Money><div className="flex justify-end"><Sparkline data={stats.monthlyTrend.map((point) => point.expenses)} color="#EF4444" /></div></Card>
           <Card className="p-3"><div className="text-[13px] text-muted">{t('invoice.status.overdue')}</div><Money className="mt-1 block text-lg font-bold text-expense">{store.money(stats.overdueAmount)}</Money></Card>
         </div>
@@ -59,9 +59,9 @@ export function AnalyticsScreen() {
             <strong>{t('analytics.invoiceStatus')}</strong>
             {!stats.totalIncome && !stats.pendingIncome && !stats.overdueAmount ? <p className="mt-2 text-sm text-muted">{t('analytics.noInvoices')}</p> : (
               <div className="mt-3 flex flex-col gap-3">
-                <StatusRow label={t('invoice.status.paid')} value={store.money(stats.totalIncome)} width={(stats.totalIncome / maxStatus) * 100} color="#10B981" />
-                <StatusRow label={t('invoice.status.pending')} value={store.money(stats.pendingIncome)} width={(stats.pendingIncome / maxStatus) * 100} color="#F59E0B" />
-                <StatusRow label={t('invoice.status.overdue')} value={store.money(stats.overdueAmount)} width={(stats.overdueAmount / maxStatus) * 100} color="#EF4444" />
+                <StatusRow label={t('invoice.status.paid')} value={store.money(stats.totalIncome)} width={(Math.abs(stats.totalIncome) / maxStatus) * 100} color={stats.totalIncome < 0 ? '#EF4444' : '#10B981'} />
+                <StatusRow label={t('invoice.status.pending')} value={store.money(stats.pendingIncome)} width={(Math.abs(stats.pendingIncome) / maxStatus) * 100} color="#F59E0B" />
+                <StatusRow label={t('invoice.status.overdue')} value={store.money(stats.overdueAmount)} width={(Math.abs(stats.overdueAmount) / maxStatus) * 100} color="#EF4444" />
               </div>
             )}
           </Card>
@@ -83,7 +83,7 @@ export function AnalyticsScreen() {
                   <ProjectCover id={item.project.id} title={item.project.name} className="h-8 w-10 rounded-md" />
                   {item.project.name}
                 </span>
-                <Money className="text-income">{store.money(item.income)}</Money>
+                <Money className={item.income < 0 ? 'text-expense' : 'text-income'} amount={item.income}>{store.money(item.income)}</Money>
               </div>
             ))}
           </Card>

@@ -16,7 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useStore } from './state/store'
-import { invoiceStatus } from './domain/calc'
+import { invoiceNeedsAttention } from './domain/calc'
 import { buildReminders } from './domain/notificationRules'
 import { AuthScreen } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
@@ -29,8 +29,8 @@ import { AnalyticsScreen } from './screens/Analytics'
 import { SettingsScreen } from './screens/Settings'
 import { DeleteAccountPage, PrivacyPage, SupportPage, TermsPage } from './screens/Legal'
 import type { AppTab } from './domain/types'
-import { Badge, Button, Money, presentMoney } from './ui/primitives'
-import { Initials } from './ui/visuals'
+import { Button, Money, presentMoney } from './ui/primitives'
+import { Initials, InvoiceBadges } from './ui/visuals'
 import { cn } from './lib/cn'
 import { FeedbackProvider, SuccessToast, useFeedback } from './ui/feedback'
 import { ListSkeleton } from './ui/controls'
@@ -266,27 +266,21 @@ function NotificationsSheet({ onClose }: { onClose: () => void }) {
   const store = useStore()
   const reminders = buildReminders(store.prefs, store.data.projects, store.data.expenses, store.data.invoices, (amount) => presentMoney(store.money(amount)))
   const attention = store.data.invoices
-    .filter((invoice) => {
-      const status = invoiceStatus(invoice)
-      return status === 'overdue' || status === 'pending'
-    })
+    .filter((invoice) => invoiceNeedsAttention(invoice))
     .sort((a, b) => a.dueDate - b.dueDate)
   return (
     <Sheet title={t('web.notifications')} onClose={onClose}>
       <div className="flex flex-col gap-3">
         <strong className="text-sm">{t('web.needsAttention')}</strong>
-        {!attention.length ? <p className="text-sm text-muted">{t('web.noAttention')}</p> : attention.map((invoice) => {
-          const status = invoiceStatus(invoice)
-          return (
+        {!attention.length ? <p className="text-sm text-muted">{t('web.noAttention')}</p> : attention.map((invoice) => (
             <button key={invoice.id} type="button" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas px-3 py-3 text-start" onClick={() => { onClose(); store.openRoute('invoices', `invoice:${invoice.id}`) }}>
               <span className="min-w-0">
                 <strong className="block truncate">{invoice.clientName}</strong>
-                <Badge tone={status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+                <InvoiceBadges invoice={invoice} />
               </span>
-              <Money>{store.money(invoice.amount)}</Money>
+              <Money amount={invoice.amount}>{store.money(invoice.amount)}</Money>
             </button>
-          )
-        })}
+        ))}
         <strong className="text-sm">{t('web.reminders')}</strong>
         {!reminders.length ? <p className="text-sm text-muted">{t('web.noReminders')}</p> : reminders.map((reminder) => (
           <button key={reminder.id} type="button" className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-3 text-start" onClick={() => {

@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
-import { invoiceStatus, parseCurrencyInput } from '../domain/calc'
+import { invoiceAmountInput, invoiceStatus, isZikui, parseCurrencyInput, signedInvoiceAmount } from '../domain/calc'
 import { deleteInvoiceDoc, ensureClientByName, saveInvoice } from '../data/repo'
 import type { Invoice, InvoiceFilter } from '../domain/types'
 import { MoreHorizontal } from 'lucide-react'
-import { Badge, Button, Input, Money, Select } from '../ui/primitives'
-import { Initials } from '../ui/visuals'
+import { Button, Input, Money, Select } from '../ui/primitives'
+import { Initials, InvoiceBadges } from '../ui/visuals'
 import { SegmentedControl, Toggle } from '../ui/controls'
 import { SwipeRow } from '../ui/swipe'
 import { useFeedback } from '../ui/feedback'
@@ -74,9 +74,7 @@ export function InvoicesScreen() {
         {!store.data.invoices.length ? <EmptyState title={t('invoice.empty')} action={t('invoice.add')} onAction={() => setCreating(true)} /> : null}
         {store.data.invoices.length > 0 && !invoices.length ? <EmptyState title={t('No matching invoices')} action={t('web.resetFilters')} onAction={() => { setQuery(''); setFilter('all') }} /> : null}
         <div className="flex flex-col gap-2">
-          {invoices.map((invoice) => {
-            const status = invoiceStatus(invoice)
-            return (
+          {invoices.map((invoice) => (
               <div key={invoice.id} className="overflow-hidden rounded-3xl border border-[rgba(15,23,42,0.06)] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
                 <SwipeRow
                   onOpen={() => setSelectedId(invoice.id)}
@@ -100,22 +98,21 @@ export function InvoicesScreen() {
                   ]}
                 >
                   <div className="flex w-full items-start justify-between gap-3 px-4 py-3 text-start group-data-[open]/swipe:flex-col group-data-[open]/swipe:items-stretch group-data-[open]/swipe:gap-2 group-data-[open]/swipe:px-3">
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
                       <Initials name={invoice.clientName} />
-                      <div className="min-w-0">
-                        <strong className="block whitespace-nowrap">{invoice.clientName}</strong>
-                        <div className="whitespace-nowrap text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
+                      <div className="min-w-0 overflow-hidden">
+                        <strong className="block truncate">{invoice.clientName}</strong>
+                        <div className="truncate text-sm text-muted">{t('Due {{a1}}', { a1: new Date(invoice.dueDate).toLocaleDateString(store.locale) })}</div>
                       </div>
                     </div>
-                    <div className="shrink-0 text-end group-data-[open]/swipe:flex group-data-[open]/swipe:items-center group-data-[open]/swipe:justify-between group-data-[open]/swipe:gap-2">
-                      <Money className="block">{store.money(invoice.amount)}</Money>
-                      <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+                    <div className="flex max-w-[58%] shrink-0 flex-col items-end gap-1 text-end group-data-[open]/swipe:max-w-none group-data-[open]/swipe:flex-row group-data-[open]/swipe:items-center group-data-[open]/swipe:justify-between group-data-[open]/swipe:gap-2">
+                      <Money className="block" amount={invoice.amount}>{store.money(invoice.amount)}</Money>
+                      <InvoiceBadges invoice={invoice} />
                     </div>
                   </div>
                 </SwipeRow>
               </div>
-            )
-          })}
+          ))}
         </div>
       </Content>
       {creating ? <InvoiceForm onClose={() => setCreating(false)} /> : null}
@@ -144,14 +141,13 @@ function InvoiceSheet({ invoice, onClose }: { invoice: Invoice; onClose: () => v
   const [menu, setMenu] = useState(false)
   const project = store.data.projects.find((item) => item.id === invoice.projectId)
   const client = store.data.clients.find((item) => item.name === invoice.clientName)
-  const status = invoiceStatus(invoice)
   return (
     <>
       <Sheet title={t('invoice.details')} onClose={onClose} actions={<Button variant="icon" type="button" aria-label={t('web.moreActions')} onClick={() => setMenu((open) => !open)}><MoreHorizontal className="h-4 w-4" /></Button>}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2"><Initials name={invoice.clientName} /><strong>{invoice.clientName}</strong></div>
-          <Money className="text-3xl font-bold">{store.money(invoice.amount)}</Money>
-          <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+          <Money className="text-3xl font-bold" amount={invoice.amount}>{store.money(invoice.amount)}</Money>
+          <InvoiceBadges invoice={invoice} />
           <div>{t('invoice.dueDate')}: {new Date(invoice.dueDate).toLocaleDateString(store.locale)}</div>
           <div>{project?.name ?? t('invoice.none')}</div>
           {!invoice.isPaid ? (
@@ -182,7 +178,8 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
   const { t } = useTranslation()
   const store = useStore()
   const feedback = useFeedback()
-  const [amount, setAmount] = useState(invoice ? String(invoice.amount) : '')
+  const [zikui, setZikui] = useState(Boolean(invoice && isZikui(invoice)))
+  const [amount, setAmount] = useState(invoice ? invoiceAmountInput(invoice.amount) : '')
   const [clientName, setClientName] = useState(invoice?.clientName ?? '')
   const [useExisting, setUseExisting] = useState(false)
   const [dueDate, setDueDate] = useState(toDateInput(invoice?.dueDate ?? addDays(Date.now(), 30)))
@@ -190,9 +187,21 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
   const [projectId, setProjectId] = useState(invoice?.projectId ?? lockedProjectId ?? '')
   const amountValue = parseCurrencyInput(amount)
   const valid = Boolean(clientName.trim() && amountValue != null && amountValue > 0)
+  const title = invoice
+    ? (zikui ? t('invoice.editZikuiTitle') : t('invoice.editTitle'))
+    : (zikui ? t('invoice.newZikuiTitle') : t('invoice.newTitle'))
   return (
-    <Sheet title={invoice ? t('invoice.editTitle') : t('invoice.newTitle')} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
+    <Sheet title={title} variant="form" onClose={onClose} actions={<SaveButton label={t('action.save')} disabled={!valid} onClick={() => void save()} />}>
       <div className="flex flex-col gap-3">
+        <SegmentedControl
+          value={zikui ? 'zikui' : 'invoice'}
+          onChange={(value) => {
+            const nextZikui = value === 'zikui'
+            setZikui(nextZikui)
+            if (!invoice) setIsPaid(nextZikui)
+          }}
+          options={[{ id: 'invoice', label: t('invoice.kind.invoice') }, { id: 'zikui', label: t('invoice.kind.zikui') }]}
+        />
         {!invoice && store.data.clients.length ? (
           <SegmentedControl
             value={useExisting ? 'existing' : 'new'}
@@ -208,7 +217,7 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
             </Select>
           </Field>
         ) : <Field label={t('invoice.clientName')}><Input value={clientName} onChange={(e) => setClientName(e.target.value)} /></Field>}
-        <Field label={t('invoice.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label={t('invoice.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[-−]/g, ''))} /></Field>
         <Field label={t('invoice.dueDate')}><DateField value={dueDate} onChange={setDueDate} /></Field>
         <Toggle checked={isPaid} onChange={setIsPaid} label={t('Paid')} />
         <Field label={t('invoice.projectOptional')}>
@@ -226,7 +235,7 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
       if (!invoice) await ensureClientByName(store.user!.uid, clientName.trim(), store.data)
       await saveInvoice(store.user!.uid, {
         id: invoice?.id ?? newId(),
-        amount: amountValue,
+        amount: signedInvoiceAmount(amountValue, zikui),
         dueDate: fromDateInput(dueDate),
         isPaid,
         clientName: clientName.trim(),
@@ -234,7 +243,7 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
         projectId: projectId || null,
         lastModified: Date.now(),
       })
-      feedback.showSuccess(isPaid && !invoice?.isPaid ? t('web.invoicePaid') : t('web.saved'))
+      feedback.showSuccess(invoice && isPaid && !invoice.isPaid ? t('web.invoicePaid') : t('web.saved'))
       onClose()
     } catch (error) {
       store.setError(error instanceof Error ? error.message : t('general.genericError'))

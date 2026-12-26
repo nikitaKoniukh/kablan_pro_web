@@ -54,8 +54,28 @@ export function analyticsBudgetColor(utilization: number): string {
   return '#007AFF'
 }
 
+export function isZikui(invoice: Pick<Invoice, 'amount'> | number): boolean {
+  const amount = typeof invoice === 'number' ? invoice : invoice.amount
+  return amount < 0
+}
+
+export function signedInvoiceAmount(positiveAmount: number, zikui: boolean): number {
+  const absolute = Math.abs(positiveAmount)
+  return zikui ? -absolute : absolute
+}
+
+export function invoiceAmountInput(amount: number): string {
+  return String(Math.abs(amount))
+}
+
+export function invoiceNeedsAttention(invoice: Invoice, now = Date.now()): boolean {
+  if (isZikui(invoice) || invoice.isPaid) return false
+  const status = invoiceStatus(invoice, now)
+  return status === 'overdue' || status === 'pending'
+}
+
 export function isOverdue(invoice: Invoice, now = Date.now()): boolean {
-  return !invoice.isPaid && startOfDay(invoice.dueDate) < startOfDay(now)
+  return !isZikui(invoice) && !invoice.isPaid && startOfDay(invoice.dueDate) < startOfDay(now)
 }
 
 export function invoiceStatus(invoice: Invoice, now = Date.now()): 'paid' | 'overdue' | 'pending' {
