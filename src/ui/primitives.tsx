@@ -78,6 +78,6 @@ export function presentMoney(value: string): string {
   return `${negative ? '-' : ''}${amount} ₪`
 }
 
-export function Money({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('money', className)}>{typeof children === 'string' ? presentMoney(children) : children}</span>
+export function Money({ children, className, amount }: { children: ReactNode; className?: string; amount?: number }) {
+  return <span className={cn('money', amount != null && amount < 0 ? 'text-expense' : null, className)}>{typeof children === 'string' ? presentMoney(children) : children}</span>
 }

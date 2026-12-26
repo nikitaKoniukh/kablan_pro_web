@@ -25,7 +25,7 @@ export function buildAnalytics(
   const filteredInvoices = start == null ? invoices : invoices.filter((invoice) => invoice.createdDate >= start)
   const totalIncomeValue = filteredInvoices.filter((invoice) => invoice.isPaid).reduce((sum, invoice) => sum + invoice.amount, 0)
   const totalExpensesValue = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-  const pendingIncome = filteredInvoices.filter((invoice) => !invoice.isPaid && !isOverdue(invoice, now)).reduce((sum, invoice) => sum + invoice.amount, 0)
+  const pendingIncome = filteredInvoices.filter((invoice) => invoice.amount >= 0 && !invoice.isPaid && !isOverdue(invoice, now)).reduce((sum, invoice) => sum + invoice.amount, 0)
   const overdueAmount = filteredInvoices.filter((invoice) => isOverdue(invoice, now)).reduce((sum, invoice) => sum + invoice.amount, 0)
 
   const categoryTotals = (['MATERIALS', 'LABOR', 'EQUIPMENT', 'MISC'] as const)
@@ -43,7 +43,7 @@ export function buildAnalytics(
       income: totalIncome(project.id, filteredInvoices),
       expenses: totalExpenses(project.id, filteredExpenses),
     }))
-    .filter((item) => item.income > 0 || item.expenses > 0)
+    .filter((item) => item.income !== 0 || item.expenses > 0)
     .sort((a, b) => b.income - a.income)
     .slice(0, 5)
 

@@ -46,6 +46,8 @@ export function previewData(language: LanguageCode): AppData {
       { id: 'i4', amount: 64000, dueDate: monthStamp(0, 22), isPaid: true, clientName: names.c3, createdDate: monthStamp(-1, 8), projectId: 'p3', lastModified: monthStamp(0) },
       { id: 'i5', amount: 28000, dueDate: monthStamp(1, 10), isPaid: false, clientName: names.c2, createdDate: monthStamp(0, 2), projectId: 'p2', lastModified: monthStamp(0) },
       { id: 'i6', amount: 19000, dueDate: monthStamp(-1, 1), isPaid: false, clientName: names.c3, createdDate: monthStamp(-2, 14), projectId: 'p3', lastModified: monthStamp(-1) },
+      { id: 'i7', amount: -4500, dueDate: monthStamp(-1, 8), isPaid: true, clientName: names.c1, createdDate: monthStamp(-1, 6), projectId: 'p1', lastModified: monthStamp(-1) },
+      { id: 'i8', amount: -2200, dueDate: monthStamp(-2, 4), isPaid: false, clientName: names.c2, createdDate: monthStamp(-2, 2), projectId: 'p2', lastModified: monthStamp(-2) },
     ],
   }
 }

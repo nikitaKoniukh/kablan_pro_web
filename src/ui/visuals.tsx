@@ -1,5 +1,9 @@
 import { Receipt } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { invoiceStatus, isZikui } from '../domain/calc'
+import type { Invoice } from '../domain/types'
 import { cn } from '../lib/cn'
+import { Badge } from './primitives'
 
 const COVERS = ['/covers/cover-apartment.jpg', '/covers/cover-balcony.jpg', '/covers/cover-office.jpg']
 
@@ -48,4 +52,15 @@ export function statusTone(active: boolean, utilization: number): 'income' | 'br
   if (!active) return 'muted'
   if (utilization >= 80) return 'warning'
   return 'brand'
+}
+
+export function InvoiceBadges({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation()
+  const status = invoiceStatus(invoice)
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-1">
+      {isZikui(invoice) ? <Badge tone="expense">{t('invoice.zikui')}</Badge> : null}
+      <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+    </span>
+  )
 }

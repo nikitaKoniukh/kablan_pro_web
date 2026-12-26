@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { expenseFromDoc, laborFromDoc, projectFromDoc, projectToDoc } from './converters'
+import { expenseFromDoc, invoiceFromDoc, invoiceToDoc, laborFromDoc, projectFromDoc, projectToDoc } from './converters'
 
 describe('Firestore converters', () => {
   it('reads Android uppercase enums and writes notes plus lastModified', () => {
@@ -15,5 +15,11 @@ describe('Firestore converters', () => {
 
     const worker = laborFromDoc('W1', { workerName: 'Avi', laborType: 'CONTRACT', contractPrice: 50, createdDate: 1, lastModified: 1 })
     expect(worker?.laborType).toBe('SUBCONTRACTOR')
+  })
+
+  it('keeps a negative invoice amount as the zikui source of truth', () => {
+    const invoice = invoiceFromDoc('I1', { amount: -250, dueDate: 2, isPaid: true, clientName: 'Dana', createdDate: 1, projectId: 'p1', lastModified: 3 }, new Set(['p1']))
+    expect(invoice?.amount).toBe(-250)
+    expect(invoiceToDoc(invoice!).amount).toBe(-250)
   })
 })

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, BackBar, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
-import { balance, budgetUtilization, categoryTotals, invoiceStatus, parseCurrencyInput, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
+import { balance, budgetUtilization, categoryTotals, invoiceNeedsAttention, parseCurrencyInput, remainingBudgetDisplay, totalExpenses, totalIncome } from '../domain/calc'
 import { buildAnalytics } from '../domain/analytics'
 import { generateProjectExportText } from '../domain/projectExport'
 import { deleteProjectCascade, ensureClientByName, saveInvoice, saveProject } from '../data/repo'
@@ -14,7 +14,7 @@ import type { Invoice, Project } from '../domain/types'
 import { categoryLabelKey } from '../domain/enums'
 import { IncomeExpenseChart } from '../ui/charts'
 import { Badge, Button, Card, Input, Money, presentMoney, ProgressBar, Select, Textarea } from '../ui/primitives'
-import { Initials, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
+import { Initials, InvoiceBadges, ProjectCover, ReceiptThumb, statusTone, utilColor } from '../ui/visuals'
 import { PeriodPicker, SegmentedControl, Toggle, TrendPill } from '../ui/controls'
 import { useFeedback } from '../ui/feedback'
 
@@ -103,10 +103,7 @@ export function ProjectsScreen() {
 
   const attention = useMemo(() => {
     const invoices = store.data.invoices
-      .filter((invoice) => {
-        const status = invoiceStatus(invoice)
-        return status === 'overdue' || status === 'pending'
-      })
+      .filter((invoice) => invoiceNeedsAttention(invoice))
       .sort((a, b) => a.dueDate - b.dueDate)
     const recent = [...store.data.expenses].sort((a, b) => b.date - a.date).slice(0, 2)
     return { invoices, recent }
@@ -151,26 +148,23 @@ export function ProjectsScreen() {
                 <span className="text-xs text-muted">{t('web.needsAttention')}</span>
               </div>
               {!attention.invoices.length && !attention.recent.length ? <p className="text-sm text-muted">{t('web.noAttention')}</p> : null}
-              {attention.invoices.slice(0, 3).map((invoice) => {
-                const status = invoiceStatus(invoice)
-                return (
+              {attention.invoices.slice(0, 3).map((invoice) => (
                   <div key={invoice.id} className="flex flex-col gap-2 border-b border-line-soft py-3 last:border-0 md:flex-row md:items-center md:gap-3">
                     <button type="button" className="flex min-w-0 flex-1 items-start gap-2 text-start active:scale-[0.98] md:items-center" onClick={() => setReviewInvoice(invoice)}>
                       <Initials name={invoice.clientName} />
                       <span className="min-w-0">
                         <strong className="block break-words leading-5">{invoice.clientName}</strong>
-                        <span className="text-xs text-muted">{t(`invoice.status.${status}`)}</span>
+                        <InvoiceBadges invoice={invoice} />
                       </span>
                     </button>
                     <div className="flex items-center justify-between gap-3 ps-9 md:justify-end md:ps-0">
-                      <Money>{store.money(invoice.amount)}</Money>
+                      <Money amount={invoice.amount}>{store.money(invoice.amount)}</Money>
                       <Button size="sm" type="button" onClick={() => {
                         void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => feedback.showSuccess(t('web.invoicePaid')))
                       }}>{t('web.markPaid')}</Button>
                     </div>
                   </div>
-                )
-              })}
+              ))}
               {attention.recent.map((expense) => (
                 <button key={expense.id} type="button" className="flex w-full items-center gap-3 py-2 text-start active:scale-[0.98]" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
                   <ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />
@@ -297,7 +291,7 @@ function ProjectSheet({ project, onClose }: { project: Project; onClose: () => v
           <div className="text-sm text-muted">{t('web.profit')}</div>
           <Money className="text-3xl font-bold">{store.money(income - spent)}</Money>
           <div className="flex justify-between gap-3 text-sm">
-            <span>{t('dashboard.income')}: <Money className="text-income">{store.money(income)}</Money></span>
+            <span>{t('dashboard.income')}: <Money className={income < 0 ? 'text-expense' : 'text-income'} amount={income}>{store.money(income)}</Money></span>
             <span>{t('dashboard.expenses')}: <Money className="text-expense">{store.money(spent)}</Money></span>
           </div>
           <div>{t('Budget')}: <Money>{store.money(project.budget)}</Money></div>
@@ -332,12 +326,11 @@ function InvoiceReviewSheet({ invoice, onClose }: { invoice: Invoice; onClose: (
   const { t } = useTranslation()
   const store = useStore()
   const feedback = useFeedback()
-  const status = invoiceStatus(invoice)
   return (
     <Sheet title={invoice.clientName} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        <Money className="text-3xl font-bold">{store.money(invoice.amount)}</Money>
-        <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+        <Money className="text-3xl font-bold" amount={invoice.amount}>{store.money(invoice.amount)}</Money>
+        <InvoiceBadges invoice={invoice} />
         {!invoice.isPaid ? (
           <Button type="button" onClick={() => {
             void saveInvoice(store.user!.uid, { ...invoice, isPaid: true }).then(() => {
@@ -389,7 +382,7 @@ function ProjectDetail({ project }: { project: Project }) {
             <div className="mt-3 grid grid-cols-2 gap-2">
               <div className="rounded-2xl bg-income-soft px-3 py-2">
                 <div className="text-xs text-muted">{t('dashboard.income')}</div>
-                <Money className="font-semibold text-income">{store.money(income)}</Money>
+                <Money className={`font-semibold ${income < 0 ? 'text-expense' : 'text-income'}`} amount={income}>{store.money(income)}</Money>
               </div>
               <div className="rounded-2xl bg-expense-soft px-3 py-2">
                 <div className="text-xs text-muted">{t('dashboard.expenses')}</div>
@@ -456,15 +449,18 @@ function ProjectDetail({ project }: { project: Project }) {
           <Card>
             <div className="mb-2 flex items-center justify-between gap-2">
               <strong>{t('invoice.title')}</strong>
-              <Money className="text-income">{store.money(income)}</Money>
+              <Money className={income < 0 ? 'text-expense' : 'text-income'} amount={income}>{store.money(income)}</Money>
               <Button variant="icon" type="button" onClick={() => setAddingInvoice(true)}><Plus className="h-4 w-4" /></Button>
             </div>
             {!invoices.length ? <button className="text-brand" type="button" onClick={() => setAddingInvoice(true)}>{t('Add First Invoice')}</button> : null}
             <div className="text-sm text-muted">{t('{{a1}}/{{a2}} paid', { a1: paidCount, a2: invoices.length })}</div>
             {invoices.map((invoice) => (
               <button key={invoice.id} className="mt-2 flex w-full items-center justify-between rounded-2xl border border-[rgba(15,23,42,0.06)] px-3 py-3 text-start active:scale-[0.98]" type="button" onClick={() => store.openRoute('invoices', `invoice:${invoice.id}`)}>
-                <span className="flex items-center gap-2"><Initials name={invoice.clientName} />{invoice.clientName}</span>
-                <Money>{store.money(invoice.amount)}</Money>
+                <span className="flex min-w-0 items-center gap-2"><Initials name={invoice.clientName} /><span className="truncate">{invoice.clientName}</span></span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <Money amount={invoice.amount}>{store.money(invoice.amount)}</Money>
+                  <InvoiceBadges invoice={invoice} />
+                </span>
               </button>
             ))}
           </Card>

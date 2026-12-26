@@ -43,6 +43,34 @@ describe('export', () => {
     expect(json.invoices[1].isOverdue).toBe(true)
   })
 
+  it('never marks a past-due zikui invoice overdue in JSON or project text export', () => {
+    const now = new Date('2020-01-15T12:00:00')
+    const zikui: AppData = {
+      ...data,
+      invoices: [
+        { id: 'dddddddd-dddd-dddd-dddd-dddddddddddd', amount: -60, dueDate: new Date('2020-01-10T00:00:00').getTime(), isPaid: false, clientName: 'Dana', createdDate: now.getTime(), projectId: data.projects[0].id, lastModified: 1 },
+      ],
+    }
+    const json = JSON.parse(buildJsonExport(zikui, prefs, now))
+    expect(json.invoices[0].amount).toBe(-60)
+    expect(json.invoices[0].isOverdue).toBe(false)
+
+    const text = generateProjectExportText({
+      project: data.projects[0],
+      expenses: [],
+      invoices: zikui.invoices,
+      includeExpenses: false,
+      includeInvoices: true,
+      formatMoney: (amount) => `₪${amount}`,
+      formatDate: () => '15 Jan 2020',
+      formatDateTime: () => '15 January 2020 at 12:00',
+      now: now.getTime(),
+    })
+    expect(text).toContain('PENDING ZIKUI')
+    expect(text).not.toContain('OVERDUE')
+    expect(text).toContain('₪-60')
+  })
+
   it('builds the iOS project text report', () => {
     const text = generateProjectExportText({
       project: data.projects[0],
