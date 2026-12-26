@@ -1,7 +1,7 @@
 import { Receipt } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { invoiceStatus, isZikui } from '../domain/calc'
-import type { Invoice } from '../domain/types'
+import { invoiceStatus, isExpenseRefund, isZikui } from '../domain/calc'
+import type { Expense, Invoice } from '../domain/types'
 import { cn } from '../lib/cn'
 import { Badge } from './primitives'
 
@@ -61,6 +61,16 @@ export function InvoiceBadges({ invoice }: { invoice: Invoice }) {
     <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-1">
       {isZikui(invoice) ? <Badge tone="expense">{t('invoice.zikui')}</Badge> : null}
       <Badge tone={status === 'paid' ? 'income' : status === 'overdue' ? 'expense' : 'warning'}>{t(`invoice.status.${status}`)}</Badge>
+    </span>
+  )
+}
+
+export function ExpenseBadges({ expense }: { expense: Expense }) {
+  const { t } = useTranslation()
+  if (!isExpenseRefund(expense)) return null
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-1">
+      <Badge tone="income">{t('expense.refund')}</Badge>
     </span>
   )
 }

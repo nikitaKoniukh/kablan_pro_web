@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, Confirm, Content, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { LABOR_TYPES, newId } from '../domain/enums'
-import { parseCurrencyInput, workerDaysWorked, workerTotalEarned, workerTotalUnits } from '../domain/calc'
+import { parseCurrencyInput, positiveDecimalInput, workerDaysWorked, workerTotalEarned, workerTotalUnits } from '../domain/calc'
 import { deleteWorkerKeepExpenses, saveWorker } from '../data/repo'
 import type { LaborDetails, LaborType } from '../domain/types'
 import { Button, Card, Input, Money, Select, Textarea } from '../ui/primitives'
-import { Initials, ReceiptThumb } from '../ui/visuals'
+import { ExpenseBadges, Initials, ReceiptThumb } from '../ui/visuals'
 
 export function LaborScreen() {
   const { t } = useTranslation()
@@ -41,7 +41,7 @@ export function LaborScreen() {
       <PageHeader title={t('labor.title')} />
       <Content>
         <div className="mb-3 grid grid-cols-2 gap-3">
-          <Card><div className="text-[13px] text-muted">{t('labor.totalLaborCost')}</div><Money className="mt-1 block text-xl font-bold">{store.money(totalCost)}</Money></Card>
+          <Card><div className="text-[13px] text-muted">{t('labor.totalLaborCost')}</div><Money className="mt-1 block text-xl font-bold" amount={totalCost}>{store.money(totalCost)}</Money></Card>
           <Card><div className="text-[13px] text-muted">{t('labor.totalWorkers')}</div><div className="mt-1 text-xl font-bold">{store.data.workers.length}</div></Card>
         </div>
         <div className="mb-3 flex items-center gap-3">
@@ -60,7 +60,7 @@ export function LaborScreen() {
                   <div className="text-sm text-muted">{t(`labor.type.${worker.laborType.toLowerCase()}`)}</div>
                 </div>
               </div>
-              <Money>{store.money(workerTotalEarned(worker.id, store.data.expenses))}</Money>
+              <Money amount={workerTotalEarned(worker.id, store.data.expenses)}>{store.money(workerTotalEarned(worker.id, store.data.expenses))}</Money>
             </button>
           ))}
         </div>
@@ -87,14 +87,17 @@ function WorkerSheet({ worker, onClose }: { worker: LaborDetails; onClose: () =>
           {worker.hourlyRate != null ? <div>{t('labor.ratePerHour')}: <Money>{store.money(worker.hourlyRate)}</Money></div> : null}
           {worker.dailyRate != null ? <div>{t('labor.ratePerDay')}: <Money>{store.money(worker.dailyRate)}</Money></div> : null}
           {worker.contractPrice != null ? <div>{t('labor.contractPrice')}: <Money>{store.money(worker.contractPrice)}</Money></div> : null}
-          <div>{t('labor.totalEarned')}: <Money>{store.money(workerTotalEarned(worker.id, store.data.expenses))}</Money></div>
+          <div>{t('labor.totalEarned')}: <Money amount={workerTotalEarned(worker.id, store.data.expenses)}>{store.money(workerTotalEarned(worker.id, store.data.expenses))}</Money></div>
           <div>{t('labor.daysWorked')}: {workerDaysWorked(worker.id, store.data.expenses)}</div>
           <div>{worker.laborType === 'HOURLY' ? t('labor.hoursWorked') : t('labor.totalDaysWorked')}: {workerTotalUnits(worker.id, store.data.expenses)}</div>
           {worker.notes ? <div>{worker.notes}</div> : null}
           {expenses.map((expense) => (
             <button key={expense.id} className="flex w-full items-center justify-between rounded-2xl border border-[rgba(15,23,42,0.06)] bg-canvas px-3 py-3 text-start" type="button" onClick={() => store.openRoute('expenses', `expense:${expense.id}`)}>
               <span className="flex items-center gap-2"><ReceiptThumb src={expense.receiptImageUri} alt={t('scan.receiptTitle')} />{expense.descriptionText}</span>
-              <Money>{store.money(expense.amount)}</Money>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <Money amount={expense.amount}>{store.money(expense.amount)}</Money>
+                <ExpenseBadges expense={expense} />
+              </span>
             </button>
           ))}
           {menu ? (
@@ -130,11 +133,11 @@ function WorkerForm({ worker, onClose }: { worker?: LaborDetails; onClose: () =>
           </Select>
         </Field>
         {type === 'SUBCONTRACTOR' ? (
-          <Field label={t('labor.contractPrice')}><Input inputMode="decimal" value={contract} onChange={(e) => setContract(e.target.value)} /></Field>
+          <Field label={t('labor.contractPrice')}><Input inputMode="decimal" value={contract} onChange={(e) => setContract(positiveDecimalInput(e.target.value))} /></Field>
         ) : (
           <>
-            <Field label={t('labor.ratePerHour')}><Input inputMode="decimal" value={hourly} onChange={(e) => setHourly(e.target.value)} /></Field>
-            <Field label={t('labor.ratePerDay')}><Input inputMode="decimal" value={daily} onChange={(e) => setDaily(e.target.value)} /></Field>
+            <Field label={t('labor.ratePerHour')}><Input inputMode="decimal" value={hourly} onChange={(e) => setHourly(positiveDecimalInput(e.target.value))} /></Field>
+            <Field label={t('labor.ratePerDay')}><Input inputMode="decimal" value={daily} onChange={(e) => setDaily(positiveDecimalInput(e.target.value))} /></Field>
           </>
         )}
         <Field label={t('labor.notes')}><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>

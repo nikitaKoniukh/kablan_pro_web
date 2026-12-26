@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, budgetUtilization, categoryTotals, invoiceAmountInput, invoiceNeedsAttention, invoiceStatus, isOverdue, isZikui, parseCurrencyInput, profitMargin, remainingBudgetDisplay, signedInvoiceAmount, totalExpenses, totalIncome } from './calc'
+import { balance, budgetUtilization, categoryTotals, displayUtilization, expenseAmountInput, invoiceAmountInput, invoiceNeedsAttention, invoiceStatus, isExpenseRefund, isOverdue, isZikui, parseCurrencyInput, positiveDecimalInput, profitMargin, remainingBudgetDisplay, signedExpenseAmount, signedInvoiceAmount, totalExpenses, totalIncome, workerDaysWorked, workerTotalEarned, workerTotalUnits } from './calc'
 import { canCreateProject, canCreateWorker } from './freeTier'
 import type { Expense, Invoice, Project } from './types'
 
@@ -98,6 +98,99 @@ describe('project calculations', () => {
       { category: 'MATERIALS', amount: 250, color: '#007AFF' },
     ])
     expect(categoryTotals([])).toEqual([])
+  })
+
+  it('lets materials and labor refunds reduce expenses, raise balance, and restore remaining budget', () => {
+    const withRefunds: Expense[] = [
+      ...expenses,
+      {
+        id: 'e-refund-materials',
+        category: 'MATERIALS',
+        amount: -50,
+        descriptionText: 'Returned wood',
+        date: 1,
+        projectId: 'p1',
+        workerId: null,
+        unitsWorked: null,
+        laborTypeSnapshot: null,
+        notes: null,
+        receiptImageUri: null,
+        lastModified: 1,
+      },
+      {
+        id: 'e-labor',
+        category: 'LABOR',
+        amount: 200,
+        descriptionText: 'Crew',
+        date: 1,
+        projectId: 'p1',
+        workerId: 'w1',
+        unitsWorked: 2,
+        laborTypeSnapshot: 'DAILY',
+        notes: null,
+        receiptImageUri: null,
+        lastModified: 1,
+      },
+      {
+        id: 'e-refund-labor',
+        category: 'LABOR',
+        amount: -80,
+        descriptionText: 'Crew',
+        date: 2,
+        projectId: 'p1',
+        workerId: 'w1',
+        unitsWorked: 1,
+        laborTypeSnapshot: 'DAILY',
+        notes: null,
+        receiptImageUri: null,
+        lastModified: 1,
+      },
+    ]
+    expect(totalExpenses('p1', withRefunds)).toBe(320)
+    expect(balance('p1', withRefunds, invoices)).toBe(80)
+    expect(budgetUtilization(project, withRefunds)).toBe(32)
+    expect(remainingBudgetDisplay(project, withRefunds)).toBe(680)
+    expect(workerTotalEarned('w1', withRefunds)).toBe(120)
+    expect(workerTotalUnits('w1', withRefunds)).toBe(2)
+    expect(workerDaysWorked('w1', withRefunds)).toBe(1)
+    expect(categoryTotals(withRefunds)).toEqual([
+      { category: 'MATERIALS', amount: 200, color: '#007AFF' },
+      { category: 'LABOR', amount: 120, color: '#FF9500' },
+    ])
+  })
+
+  it('keeps a refund-only category visible and clamps negative budget utilization for display', () => {
+    const refundOnly: Expense[] = [{
+      id: 'e-refund-only',
+      category: 'EQUIPMENT',
+      amount: -40,
+      descriptionText: 'Returned tool',
+      date: 1,
+      projectId: 'p1',
+      workerId: null,
+      unitsWorked: null,
+      laborTypeSnapshot: null,
+      notes: null,
+      receiptImageUri: null,
+      lastModified: 1,
+    }]
+    expect(totalExpenses('p1', refundOnly)).toBe(-40)
+    expect(categoryTotals(refundOnly)).toEqual([{ category: 'EQUIPMENT', amount: -40, color: '#8E8E93' }])
+    expect(budgetUtilization(project, refundOnly)).toBe(-4)
+    expect(displayUtilization(budgetUtilization(project, refundOnly))).toBe(0)
+    expect(remainingBudgetDisplay(project, refundOnly)).toBe(1040)
+  })
+
+  it('stores expense refunds as negative amounts while the form keeps a positive input', () => {
+    expect(isExpenseRefund(-25)).toBe(true)
+    expect(isExpenseRefund(25)).toBe(false)
+    expect(signedExpenseAmount(1250.5, true)).toBe(-1250.5)
+    expect(signedExpenseAmount(1250.5, false)).toBe(1250.5)
+    expect(signedExpenseAmount(-40, true)).toBe(-40)
+    expect(expenseAmountInput(-400)).toBe('400')
+    expect(expenseAmountInput(400)).toBe('400')
+    expect(positiveDecimalInput('-12.5')).toBe('12.5')
+    expect(parseCurrencyInput('-400')).toBeNull()
   })
 })
 

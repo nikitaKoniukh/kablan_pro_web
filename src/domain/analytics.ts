@@ -34,7 +34,7 @@ export function buildAnalytics(
       amount: filteredExpenses.filter((expense) => expense.category === category).reduce((sum, expense) => sum + expense.amount, 0),
       color: CATEGORY_COLORS[category],
     }))
-    .filter((item) => item.amount > 0)
+    .filter((item) => item.amount !== 0)
     .sort((a, b) => b.amount - a.amount)
 
   const topProjects = [...projects]
@@ -43,7 +43,7 @@ export function buildAnalytics(
       income: totalIncome(project.id, filteredInvoices),
       expenses: totalExpenses(project.id, filteredExpenses),
     }))
-    .filter((item) => item.income !== 0 || item.expenses > 0)
+    .filter((item) => item.income !== 0 || item.expenses !== 0)
     .sort((a, b) => b.income - a.income)
     .slice(0, 5)
 

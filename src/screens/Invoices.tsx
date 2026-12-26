@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../state/store'
 import { AddButton, Confirm, Content, DateField, EmptyState, Field, PageHeader, SaveButton, Screen, SearchBox, Sheet } from '../ui/components'
 import { addDays, fromDateInput, newId, toDateInput } from '../domain/enums'
-import { invoiceAmountInput, invoiceStatus, isZikui, parseCurrencyInput, signedInvoiceAmount } from '../domain/calc'
+import { invoiceAmountInput, invoiceStatus, isZikui, parseCurrencyInput, positiveDecimalInput, signedInvoiceAmount } from '../domain/calc'
 import { deleteInvoiceDoc, ensureClientByName, saveInvoice } from '../data/repo'
 import type { Invoice, InvoiceFilter } from '../domain/types'
 import { MoreHorizontal } from 'lucide-react'
@@ -217,7 +217,7 @@ export function InvoiceForm({ invoice, projectId: lockedProjectId, onClose }: { 
             </Select>
           </Field>
         ) : <Field label={t('invoice.clientName')}><Input value={clientName} onChange={(e) => setClientName(e.target.value)} /></Field>}
-        <Field label={t('invoice.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[-−]/g, ''))} /></Field>
+        <Field label={t('invoice.amount')}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(positiveDecimalInput(e.target.value))} /></Field>
         <Field label={t('invoice.dueDate')}><DateField value={dueDate} onChange={setDueDate} /></Field>
         <Toggle checked={isPaid} onChange={setIsPaid} label={t('Paid')} />
         <Field label={t('invoice.projectOptional')}>

@@ -1,5 +1,5 @@
 import { categoryLabelKey } from './enums'
-import { balance, budgetUtilization, isOverdue, isZikui, profitMargin, projectExpenses, projectInvoices, totalExpenses, totalIncome } from './calc'
+import { balance, budgetUtilization, isExpenseRefund, isOverdue, isZikui, profitMargin, projectExpenses, projectInvoices, totalExpenses, totalIncome } from './calc'
 import type { Expense, Invoice, Project } from './types'
 
 export function generateProjectExportText(options: {
@@ -35,7 +35,8 @@ Budget Utilization: ${budgetUtilization(project, options.expenses).toFixed(1)}%`
     text += `\n\nEXPENSES (${expenses.length})`
     text += `\n${'-'.repeat(50)}`
     for (const expense of [...expenses].sort((a, b) => b.date - a.date)) {
-      text += `\n${formatDate(expense.date)} - ${categoryLabelKey(expense.category)}
+      const kind = isExpenseRefund(expense) ? ' REFUND' : ''
+      text += `\n${formatDate(expense.date)} - ${categoryLabelKey(expense.category)}${kind}
   ${expense.descriptionText}
   ${formatMoney(expense.amount)}`
     }

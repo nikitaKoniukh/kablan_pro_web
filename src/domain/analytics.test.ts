@@ -74,6 +74,39 @@ describe('analytics periods', () => {
     expect(recentMonth).toBeTruthy()
   })
 
+  it('lets expense refunds reduce totals, category spend, and monthly expenses', () => {
+    const withRefunds: Expense[] = [
+      ...expenses,
+      { id: 'e-refund', category: 'MATERIALS', amount: -50, descriptionText: 'Returned wood', date: monthsAgo(2), projectId: 'recent', workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: null, lastModified: now },
+      { id: 'e-labor-refund', category: 'LABOR', amount: -20, descriptionText: 'Crew refund', date: monthsAgo(2), projectId: 'recent', workerId: 'w1', unitsWorked: 1, laborTypeSnapshot: 'DAILY', notes: null, receiptImageUri: null, lastModified: now },
+    ]
+    const six = buildAnalytics('6M', projects, withRefunds, invoices, now)
+    expect(six.totalExpenses).toBe(130)
+    expect(six.netBalance).toBe(370)
+    expect(six.categoryTotals).toEqual([
+      { category: 'MATERIALS', amount: 150, color: '#007AFF' },
+      { category: 'LABOR', amount: -20, color: '#FF9500' },
+    ])
+    expect(six.topProjects.find((item) => item.project.id === 'recent')?.expenses).toBe(130)
+    expect(six.monthlyTrend.some((point) => point.expenses === 130)).toBe(true)
+    const recentBudget = six.budgetRows.find((item) => item.project.id === 'recent')
+    expect(recentBudget?.spent).toBe(130)
+    expect(recentBudget?.utilization).toBe(13)
+  })
+
+  it('keeps a project with only expense refunds in topProjects and can produce a negative expense month', () => {
+    const refundOnly: Expense[] = [
+      { id: 'e-refund-only', category: 'MATERIALS', amount: -90, descriptionText: 'Returned tiles', date: monthsAgo(2), projectId: 'recent', workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: null, lastModified: now },
+    ]
+    const six = buildAnalytics('6M', projects, refundOnly, [], now)
+    expect(six.totalExpenses).toBe(-90)
+    expect(six.categoryTotals).toEqual([{ category: 'MATERIALS', amount: -90, color: '#007AFF' }])
+    expect(six.topProjects.map((item) => item.project.id)).toEqual(['recent'])
+    expect(six.topProjects[0].expenses).toBe(-90)
+    expect(six.monthlyTrend.some((point) => point.expenses < 0)).toBe(true)
+    expect(six.budgetRows.find((item) => item.project.id === 'recent')?.utilization).toBe(-9)
+  })
+
   it('keeps a project with only paid zikui in topProjects and can produce a negative month', () => {
     const zikuiOnly: Invoice[] = [
       { id: 'i-zikui-only', amount: -500, dueDate: monthsAgo(1), isPaid: true, clientName: 'Dana', createdDate: monthsAgo(2), projectId: 'recent', lastModified: now },

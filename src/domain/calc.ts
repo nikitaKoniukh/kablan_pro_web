@@ -68,6 +68,33 @@ export function invoiceAmountInput(amount: number): string {
   return String(Math.abs(amount))
 }
 
+export function isExpenseRefund(expense: Pick<Expense, 'amount'> | number): boolean {
+  const amount = typeof expense === 'number' ? expense : expense.amount
+  return amount < 0
+}
+
+export function signedExpenseAmount(positiveAmount: number, refund: boolean): number {
+  const absolute = Math.abs(positiveAmount)
+  return refund ? -absolute : absolute
+}
+
+export function expenseAmountInput(amount: number): string {
+  return String(Math.abs(amount))
+}
+
+export function positiveDecimalInput(raw: string): string {
+  return raw.replace(/[-−]/g, '')
+}
+
+export function progressShare(part: number, total: number): number {
+  if (!total) return 0
+  return (part / total) * 100
+}
+
+export function displayUtilization(utilization: number): number {
+  return Math.max(0, utilization)
+}
+
 export function invoiceNeedsAttention(invoice: Invoice, now = Date.now()): boolean {
   if (isZikui(invoice) || invoice.isPaid) return false
   const status = invoiceStatus(invoice, now)
@@ -92,13 +119,17 @@ export function workerTotalEarned(workerId: string, expenses: Expense[]): number
   return workerExpenses(workerId, expenses).reduce((sum, expense) => sum + expense.amount, 0)
 }
 
+export function workerBillableExpenses(workerId: string, expenses: Expense[]): Expense[] {
+  return workerExpenses(workerId, expenses).filter((expense) => !isExpenseRefund(expense))
+}
+
 export function workerTotalUnits(workerId: string, expenses: Expense[]): number {
-  return workerExpenses(workerId, expenses).reduce((sum, expense) => sum + (expense.unitsWorked ?? 0), 0)
+  return workerBillableExpenses(workerId, expenses).reduce((sum, expense) => sum + (expense.unitsWorked ?? 0), 0)
 }
 
 export function workerDaysWorked(workerId: string, expenses: Expense[]): number {
   const days = new Set(
-    workerExpenses(workerId, expenses).map((expense) => {
+    workerBillableExpenses(workerId, expenses).map((expense) => {
       const date = new Date(expense.date)
       return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
     }),
@@ -168,6 +199,6 @@ export function categoryTotals(expenses: Expense[]): Array<{ category: ExpenseCa
       amount: expenses.filter((expense) => expense.category === category).reduce((sum, expense) => sum + expense.amount, 0),
       color: CATEGORY_COLORS[category],
     }))
-    .filter((item) => item.amount > 0)
+    .filter((item) => item.amount !== 0)
     .sort((a, b) => b.amount - a.amount)
 }

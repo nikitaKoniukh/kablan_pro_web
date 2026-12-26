@@ -38,6 +38,8 @@ export function previewData(language: LanguageCode): AppData {
       { id: 'e5', category: 'MATERIALS', amount: 31200, descriptionText: he ? 'מחיצות זכוכית' : 'Glass partitions', date: monthStamp(-1, 11), projectId: 'p3', workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: null, lastModified: monthStamp(-1) },
       { id: 'e6', category: 'MISC', amount: 4300, descriptionText: he ? 'פינוי פסולת' : 'Waste removal', date: monthStamp(0, 3), projectId: 'p1', workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: null, lastModified: monthStamp(0) },
       { id: 'e7', category: 'LABOR', amount: 7600, descriptionText: he ? 'חשמלאי' : 'Electrician', date: monthStamp(0, 7), projectId: 'p3', workerId: 'w1', unitsWorked: 6, laborTypeSnapshot: 'DAILY', notes: null, receiptImageUri: null, lastModified: monthStamp(0) },
+      { id: 'e8', category: 'MATERIALS', amount: -1800, descriptionText: he ? 'החזרת ריצוף' : ru ? 'Возврат плитки' : 'Tile return', date: monthStamp(0, 5), projectId: 'p1', workerId: null, unitsWorked: null, laborTypeSnapshot: null, notes: null, receiptImageUri: null, lastModified: monthStamp(0) },
+      { id: 'e9', category: 'LABOR', amount: -850, descriptionText: he ? 'דוד מזרחי' : ru ? 'Давид Мизрахи' : 'David Mizrahi', date: monthStamp(0, 8), projectId: 'p1', workerId: 'w1', unitsWorked: 1, laborTypeSnapshot: 'DAILY', notes: null, receiptImageUri: null, lastModified: monthStamp(0) },
     ],
     invoices: [
       { id: 'i1', amount: 42000, dueDate: monthStamp(-4, 20), isPaid: true, clientName: names.c1, createdDate: monthStamp(-5, 2), projectId: 'p1', lastModified: monthStamp(-4) },
