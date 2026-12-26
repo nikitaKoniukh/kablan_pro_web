@@ -3,6 +3,7 @@ import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedir
 import { auth, googleProvider } from '../firebase'
 import { subscribeUserData, deleteAccountData } from '../data/repo'
 import { loadPrefs, savePrefs } from '../data/prefs'
+import { readBrowserEnv, shouldUseGoogleRedirectSignIn } from '../lib/pwaEnv'
 import i18n from '../i18n'
 import type { AppData, AppTab, Preferences } from '../domain/types'
 import { localeFor } from '../domain/enums'
@@ -109,11 +110,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     setError,
     signIn: async () => {
+      if (shouldUseGoogleRedirectSignIn(readBrowserEnv())) {
+        await signInWithRedirect(auth, googleProvider)
+        return
+      }
       try {
         await signInWithPopup(auth, googleProvider)
       } catch (error) {
         const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : ''
-        if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+        if (
+          code === 'auth/popup-blocked'
+          || code === 'auth/cancelled-popup-request'
+          || code === 'auth/operation-not-supported-in-this-environment'
+        ) {
           await signInWithRedirect(auth, googleProvider)
           return
         }

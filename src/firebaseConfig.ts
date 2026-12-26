@@ -1,6 +1,8 @@
+import { resolveAuthDomain } from './lib/pwaEnv'
+
 export const firebaseConfig = {
   apiKey: 'AIzaSyAvOghSlsDBoQsT7eYuvY21ZI0G2ezmL2M',
-  authDomain: 'contractorcashflow-3befd.firebaseapp.com',
+  authDomain: resolveAuthDomain(typeof window !== 'undefined' ? window.location.hostname : undefined),
   projectId: 'contractorcashflow-3befd',
   storageBucket: 'contractorcashflow-3befd.firebasestorage.app',
   messagingSenderId: '746056391772',
